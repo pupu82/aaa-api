@@ -26,7 +26,8 @@ class UpdateInspectionSession
      *     session_date?: string,
      *     response_time_limit_ms?: int,
      *     sample_ids?: array<int, int>,
-     *     participant_ids?: array<int, string>
+     *     participant_ids?: array<int, string>,
+     *     part_type_ids?: array<int, int>
      * }  $attributes
      */
     public function handle(InspectionSession $session, array $attributes, User $actor): InspectionSession
@@ -49,6 +50,11 @@ class UpdateInspectionSession
 
             if (array_key_exists('sample_ids', $attributes)) {
                 $this->snapshotSamples->handle($session, $attributes['sample_ids']);
+            }
+
+            if (array_key_exists('part_type_ids', $attributes)) {
+                $partTypeIds = array_unique(array_map('intval', $attributes['part_type_ids']));
+                $session->partTypes()->sync($partTypeIds);
             }
 
             if (array_key_exists('participant_ids', $attributes)) {

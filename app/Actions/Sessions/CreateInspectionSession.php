@@ -6,6 +6,7 @@ use App\Actions\Activity\LogActivity;
 use App\Enums\ActivityAction;
 use App\Enums\SessionStatus;
 use App\Models\InspectionSession;
+use App\Models\Sample;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -29,7 +30,8 @@ class CreateInspectionSession
      *
      * @param  array{
      *     team_id: int,
-     *     part_type_id: int,
+     *     part_type_id?: int,
+     *     part_type_ids?: array<int, int>,
      *     session_date: string,
      *     response_time_limit_ms?: int,
      *     sample_ids: array<int, int>,
@@ -56,7 +58,8 @@ class CreateInspectionSession
     /**
      * @param  array{
      *     team_id: int,
-     *     part_type_id: int,
+     *     part_type_id?: int,
+     *     part_type_ids?: array<int, int>,
      *     session_date: string,
      *     response_time_limit_ms?: int,
      *     sample_ids: array<int, int>,
@@ -72,21 +75,39 @@ class CreateInspectionSession
             ->get()
             ->keyBy('uuid');
 
+        // Determine primary part type: use explicit part_type_id or first from part_type_ids
+        $primaryPartTypeId = $attributes['part_type_id']
+            ?? ($attributes['part_type_ids'][0] ?? null);
+
         $session = new InspectionSession;
         $session->fill([
             'token' => $this->generateToken->handle(Carbon::parse($attributes['session_date'])->year),
             'plant_id' => $team->plant_id,
             'team_id' => $team->id,
-            'part_type_id' => $attributes['part_type_id'],
+            'part_type_id' => $primaryPartTypeId,
             'session_date' => $attributes['session_date'],
             'response_time_limit_ms' => $attributes['response_time_limit_ms']
                 ?? config('aaa.inspection.response_time_limit_ms'),
         ]);
+
         $session->status = SessionStatus::Draft;
         $session->created_by = $actor->id;
         $session->save();
 
         $this->snapshotSamples->handle($session, $attributes['sample_ids']);
+
+        // Sync all part types of selected samples when part_type_ids is not
+        // explicitly provided; otherwise sync the requested part types.
+        $partTypeIds = $attributes['part_type_ids'] ?? Sample::query()
+            ->whereIn('id', $attributes['sample_ids'])
+            ->pluck('part_type_id')
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($partTypeIds) {
+            $session->partTypes()->sync(array_unique(array_map('intval', $partTypeIds)));
+        }
 
         foreach ($attributes['participant_ids'] as $uuid) {
             $session->participants()->create([

@@ -12,6 +12,7 @@ use App\Actions\Users\ResetUserPassword;
 use App\Actions\Users\UpdateUser;
 use App\Enums\Role;
 use App\Http\Requests\ApproveUserRequest;
+use App\Http\Requests\IndexUserRequest;
 use App\Http\Requests\ReactivateUserRequest;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
@@ -27,22 +28,28 @@ use Symfony\Component\HttpFoundation\Response;
 class UserController extends Controller
 {
     /**
-     * List accounts, optionally filtered by status or role.
+     * List accounts, optionally filtered by status, role, team or plant.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(IndexUserRequest $request): AnonymousResourceCollection
     {
+        $filters = $request->validated();
+
         $users = User::query()
             ->with(['team', 'line'])
-            ->when(
-                $request->filled('status'),
-                fn ($query) => $query->where('status', $request->string('status')->toString()),
-            )
-            ->when(
-                $request->filled('role'),
-                fn ($query) => $query->where('role', $request->string('role')->toString()),
-            )
+            ->when(isset($filters['status']), fn ($query) => $query->whereIn('status', $filters['status']))
+            ->when(isset($filters['role']), fn ($query) => $query->whereIn('role', $filters['role']))
+            ->when(isset($filters['team_id']), fn ($query) => $query->whereIn('team_id', $filters['team_id']))
+            ->when(isset($filters['plant_id']), fn ($query) => $query->whereHas('team', fn ($query) => $query->whereIn('plant_id', $filters['plant_id'])))
+            ->when(isset($filters['search']), function ($query) use ($filters): void {
+                $query->where(function ($query) use ($filters): void {
+                    foreach ($filters['search'] as $term) {
+                        $query->orWhere('name', 'like', '%'.$term.'%')
+                            ->orWhere('employee_code', 'like', '%'.$term.'%');
+                    }
+                });
+            })
             ->orderBy('name')
-            ->paginate(20);
+            ->paginate(50);
 
         return UserResource::collection($users);
     }

@@ -32,6 +32,13 @@ class UpdateInspectionSessionRequest extends FormRequest
         return [
             'team_id' => ['prohibited'],
             'part_type_id' => ['prohibited'],
+            'part_type_ids' => [
+                'sometimes',
+                'array',
+                'min:1',
+                'max:50',
+            ],
+            'part_type_ids.*' => ['integer', Rule::exists('part_types', 'id')->whereNull('deleted_at')],
             'session_date' => ['sometimes', 'date'],
             'response_time_limit_ms' => [
                 'sometimes',
@@ -68,7 +75,7 @@ class UpdateInspectionSessionRequest extends FormRequest
 
         return [
             function (Validator $validator): void {
-                if (! $this->hasAny(['session_date', 'response_time_limit_ms', 'sample_ids', 'participant_ids'])) {
+                if (! $this->hasAny(['session_date', 'response_time_limit_ms', 'sample_ids', 'participant_ids', 'part_type_ids'])) {
                     $validator->errors()->add('session', 'At least one field must be provided.');
                 }
             },
@@ -84,6 +91,23 @@ class UpdateInspectionSessionRequest extends FormRequest
 
                 if (! $hasPrimarySample) {
                     $validator->errors()->add('sample_ids', 'At least one sample must belong to the primary part type.');
+                }
+            },
+            function (Validator $validator): void {
+                if (! $this->has('part_type_ids') || ! $this->has('sample_ids') || $validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                $partTypeIds = array_unique(array_map('intval', $this->input('part_type_ids', [])));
+                $sampleIds = $this->input('sample_ids', []);
+
+                $validSampleCount = Sample::query()
+                    ->whereIn('id', $sampleIds)
+                    ->whereIn('part_type_id', $partTypeIds)
+                    ->count();
+
+                if ($validSampleCount !== count($sampleIds)) {
+                    $validator->errors()->add('sample_ids', 'All selected samples must belong to at least one of the specified part types.');
                 }
             },
         ];

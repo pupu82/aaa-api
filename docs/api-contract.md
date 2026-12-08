@@ -1,6 +1,6 @@
 # API contract
 
-Contract revision: 27
+Contract revision: 28
 
 This file is owned by the Laravel repository. The Flutter repository keeps a copy and must treat it as the only source of truth for the HTTP API.
 
@@ -196,7 +196,7 @@ The command prints the new temporary password once, revokes existing tokens, set
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/v1/users` | Admin | List users. Filters: `?status=`, `?role=`. |
+| `GET` | `/api/v1/users` | Admin | List users. Filters: `?team_id=`, `?plant_id=`, `?status=`, `?role=`, `?search=`. |
 | `POST` | `/api/v1/users` | Admin | Create an account. Returns `temporary_password` once. |
 | `GET` | `/api/v1/users/import/template` | Admin | Download an empty `xlsx` or `csv` import template. |
 | `POST` | `/api/v1/users/import/preview` | Admin | Parse a spreadsheet into a reviewable preview. Creates no account. |
@@ -270,7 +270,7 @@ Access: read is Admin and Manager, write is Admin. Inspectors have no access to 
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/v1/sessions` | Admin, Manager, Inspector (own) | List sessions. Filters: `?status=`, `?team_id=`, `?part_type_id=`. |
+| `GET` | `/api/v1/sessions` | Admin, Manager, Inspector (own) | List sessions. Filters: `?status=`, `?team_id=`, `?part_type_id=`, `?part_type_ids=`. |
 | `POST` | `/api/v1/sessions` | Admin | Create a `draft` session: snapshot the selected samples and register the selected inspectors. |
 | `GET` | `/api/v1/sessions/{session}` | Admin, Manager, participating Inspector | Show one session with its samples and participants. |
 | `PUT` / `PATCH` | `/api/v1/sessions/{session}` | Admin | Edit a `draft` session before it starts. |
@@ -288,10 +288,10 @@ Access: read is Admin and Manager, write is Admin. Inspectors have no access to 
 
 - An inspector only lists and opens sessions they participate in. Another session's uuid returns `403` `forbidden`.
 - A session starts as `draft`. Only a `draft` can be updated, started or deleted; any other status returns `422` `validation_failed` keyed on `status`.
-- `PATCH /sessions/{session}` accepts `session_date`, `response_time_limit_ms`, `sample_ids` and `participant_ids`; at least one is required. `team_id` and `part_type_id` are immutable: delete and recreate the draft to change them. The token, plant, creator and status do not change. Replacing `sample_ids` re-copies the current answer keys, positions and part types, which is safe because a draft has no results.
+- `PATCH /sessions/{session}` accepts `session_date`, `response_time_limit_ms`, `sample_ids`, `participant_ids` and `part_type_ids`; at least one is required. `team_id` and `part_type_id` are immutable: delete and recreate the draft to change them. The token, plant, creator and status do not change. Replacing `sample_ids` re-copies the current answer keys, positions and part types, which is safe because a draft has no results. `part_type_ids` are optional on update; when provided, they validate that selected samples belong to at least one specified part type.
 - `team_id` decides the plant; send no `plant_id`.
 - `sample_ids` order is the inspection order. Each sample is copied into the session with its answer key, part type snapshot and `position` 1..N, so later master-data changes cannot alter the session.
-- `sample_ids` may contain samples from several part types, but at least one must belong to the primary `part_type_id`. A draft may add or remove additional part types by replacing `sample_ids`; the primary part type itself never changes. `GET /sessions?part_type_id=` matches any session that includes that part type.
+- When creating or updating a draft session: if `part_type_ids` is explicitly provided, at least one sample must belong to at least one of the specified part types. If `part_type_ids` is not provided, the pivot syncs all part types of the selected samples. If `part_type_id` is provided, it becomes the primary part type and must be present among the sample part types. If neither `part_type_id` nor `part_type_ids` is provided, the primary part type is determined from the first sample's part type. `GET /sessions?part_type_id=` and `GET /sessions?part_type_ids=` match any session that includes that part type.
 - `part_type_id`, `part_type`, `part_type_ids` and `part_types` are all returned for backward compatibility. `part_type_id` and `part_type` remain the immutable primary part type; `part_type_ids` and `part_types` include every part type in the session, primary first.
 - Participants are active inspectors of the chosen team. Pending, inactive, non-inspector or out-of-team users are rejected.
 - The token is readable, for example `SES-2026-0001`, and is unique.
@@ -376,8 +376,8 @@ No threshold, repeatability or per-participant judgement is included. Flutter mu
 | `POST /part-types`, `PATCH /part-types/{part_type}` | `name` (required on create, max 50) |
 | `POST /teams`, `PATCH /teams/{team}` | `plant_id` (required on create, existing non-deleted plant), `name` (required on create, max 100) |
 | `POST /samples`, `PATCH /samples/{sample}` | `code` (required on create, max 30, unique among non-deleted), `part_type_id` (required on create, existing non-deleted part type), `answer_key` (required on create, `good`/`defect`) |
-| `POST /sessions` | `team_id` (required, existing non-deleted team), `part_type_id` (required, existing non-deleted primary part type), `session_date` (required, `YYYY-MM-DD`), `sample_ids` (required, non-empty array of existing samples in inspection order, including at least one sample of the primary part type; additional part types allowed), `participant_ids` (required, non-empty array of active inspector uuids of that team), `response_time_limit_ms` (optional, 5000–600000, default `90000`) |
-| `PATCH /sessions/{session}` | Any subset of `session_date`, `response_time_limit_ms`, `sample_ids`, `participant_ids`; at least one required. Same validation as create against the session's own part type and team. `team_id` and `part_type_id` are rejected with `422`. |
+| `POST /sessions` | `team_id` (required, existing non-deleted team), `part_type_id` (optional, existing non-deleted primary part type), `part_type_ids` (optional, array of existing non-deleted part type ids; required when `part_type_id` not provided), `session_date` (required, `YYYY-MM-DD`), `sample_ids` (required, non-empty array of existing samples in inspection order; when `part_type_ids` provided, at least one sample must belong to at least one of the specified part types), `participant_ids` (required, non-empty array of active inspector uuids of that team), `response_time_limit_ms` (optional, 5000–600000, default `90000`) |
+| `PATCH /sessions/{session}` | Any subset of `session_date`, `response_time_limit_ms`, `sample_ids`, `participant_ids`, `part_type_ids`; at least one required. Same validation as create against the session's own part type and team. `team_id` and `part_type_id` are rejected with `422`. |
 | `POST /sessions/{session}/results` | `session_sample_id` (required, integer of this session), `outcome` (required, `answered`/`timed_out`), `verdict` (required when `answered`, must be `null`/omitted when `timed_out`), `response_time_ms` (required integer, 0–600000, and at most the session limit for `answered`), `answered_at` (required ISO 8601 device time) |
 | `POST /sessions/{session}/exports` | `format` (required, `xlsx` or `csv`) |
 
