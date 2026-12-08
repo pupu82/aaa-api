@@ -19,7 +19,7 @@ class CreateUser
      * via admin, gets the server-generated temporary password and must change
      * it on first login.
      *
-     * @param  array{employee_code: string, name: string, role: Role|string, team_id?: int|null}  $attributes
+     * @param  array{employee_code: string, name: string, role: Role|string, team_id?: int|null, line_id?: int|null}  $attributes
      */
     public function handle(User $actor, array $attributes, string $temporaryPassword): User
     {
@@ -30,6 +30,7 @@ class CreateUser
                 'name' => $attributes['name'],
                 'password' => $temporaryPassword,
                 'team_id' => $attributes['team_id'] ?? null,
+                'line_id' => $attributes['line_id'] ?? null,
             ]);
             $user->role = $attributes['role'] instanceof Role
                 ? $attributes['role']

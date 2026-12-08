@@ -29,6 +29,7 @@ class UserImportTemplateExport implements FromCollection, WithHeadings, WithTitl
             'employee_code',
             'name',
             'team_name',
+            'line_code',
             'reset_password',
         ];
     }

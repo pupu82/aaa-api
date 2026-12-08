@@ -2,6 +2,7 @@
 
 namespace App\Actions\Users;
 
+use App\Models\Line;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -17,7 +18,7 @@ use Illuminate\Support\Str;
 class ResolveUserImportRows
 {
     /**
-     * @param  list<array{row: int, employee_code: ?string, name: ?string, team_name: ?string, reset_password: ?string}>  $rows
+     * @param  list<array{row: int, employee_code: ?string, name: ?string, team_name: ?string, line_code: ?string, reset_password: ?string}>  $rows
      * @return list<array<string, mixed>>
      */
     public function handle(array $rows): array
@@ -31,8 +32,18 @@ class ResolveUserImportRows
 
         $teamsByName = Team::query()
             ->whereNull('deleted_at')
-            ->get(['id', 'name'])
+            ->get(['id', 'name', 'plant_id'])
             ->groupBy(fn (Team $team): string => Str::lower(trim($team->name)));
+
+        /** @var Collection<int, Collection<string, Line>> $linesByPlant */
+        $linesByPlant = Line::query()
+            ->whereNull('deleted_at')
+            ->whereIn('plant_id', $teamsByName->flatten()->pluck('plant_id')->unique()->all())
+            ->get(['id', 'plant_id', 'code'])
+            ->groupBy('plant_id')
+            ->map(fn (Collection $lines): Collection => $lines->keyBy(
+                fn (Line $line): string => Str::lower($line->code),
+            ));
 
         $users = User::query()
             ->withTrashed()
@@ -42,10 +53,11 @@ class ResolveUserImportRows
         $activeUsers = $users->whereNull('deleted_at')->keyBy('employee_code');
         $deletedUsers = $users->whereNotNull('deleted_at')->keyBy('employee_code');
 
-        return collect($rows)->map(function (array $row) use ($occurrences, $teamsByName, $activeUsers, $deletedUsers): array {
+        return collect($rows)->map(function (array $row) use ($occurrences, $teamsByName, $linesByPlant, $activeUsers, $deletedUsers): array {
             $code = $this->employeeCode($row);
             $name = trim((string) ($row['name'] ?? ''));
             $teamName = trim((string) ($row['team_name'] ?? ''));
+            $lineCode = trim((string) ($row['line_code'] ?? ''));
             $resetPassword = $this->resetPassword($row['reset_password'] ?? null);
 
             $issues = [];
@@ -66,6 +78,7 @@ class ResolveUserImportRows
                 $issues[] = 'reset_password_invalid';
             }
 
+            $team = null;
             $teamId = null;
             $resolvedTeamName = $teamName;
 
@@ -83,6 +96,21 @@ class ResolveUserImportRows
                     $team = $matches->first();
                     $teamId = $team->id;
                     $resolvedTeamName = $team->name;
+                }
+            }
+
+            $lineId = null;
+            $resolvedLineCode = $lineCode;
+
+            if ($team !== null && $lineCode !== '') {
+                /** @var Line|null $line */
+                $line = $linesByPlant->get($team->plant_id)?->get(Str::lower($lineCode));
+
+                if ($line === null) {
+                    $issues[] = 'line_not_found';
+                } else {
+                    $lineId = $line->id;
+                    $resolvedLineCode = $line->code;
                 }
             }
 
@@ -109,10 +137,12 @@ class ResolveUserImportRows
                 'employee_code' => $code,
                 'name' => $name,
                 'team_name' => $resolvedTeamName,
+                'line_code' => $resolvedLineCode,
                 'reset_password' => $resetPassword ?? false,
                 'action' => $action,
                 'issues' => $issues,
                 'team_id' => $teamId,
+                'line_id' => $lineId,
                 'user_id' => $existingUser?->uuid,
             ];
         })->values()->all();

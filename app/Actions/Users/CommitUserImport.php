@@ -85,6 +85,7 @@ class CommitUserImport
                         'name' => $row['name'],
                         'role' => Role::Inspector,
                         'team_id' => $row['team_id'],
+                        'line_id' => $row['line_id'],
                     ], $temporaryPassword);
 
                     $resultAction = 'created';
@@ -95,6 +96,7 @@ class CommitUserImport
                     $user = $this->updateUser->handle($actor, $user, [
                         'name' => $row['name'],
                         'team_id' => $row['team_id'],
+                        'line_id' => $row['line_id'],
                     ]);
 
                     $this->logActivity->handle(

@@ -290,6 +290,68 @@ test('a pending export cannot be downloaded', function () {
         ->assertJsonValidationErrors('export');
 });
 
+test('a failed export cannot be downloaded', function () {
+    [$session] = exportSession($this);
+    $export = ReportExport::factory()->create([
+        'session_id' => $session->id,
+        'requested_by' => $this->admin->id,
+        'status' => ExportStatus::Failed,
+        'error' => 'The report could not be generated.',
+    ]);
+
+    Sanctum::actingAs($this->admin);
+
+    $this->get('/api/v1/exports/'.$export->uuid.'/download')
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors('export');
+});
+
+test('a completed export is regenerated when the worker disk is not visible', function () {
+    Storage::fake('local');
+    config()->set('aaa.exports.disk', 'local');
+
+    [$session] = exportCompletedStudy($this);
+
+    $export = ReportExport::factory()->completed()->create([
+        'session_id' => $session->id,
+        'requested_by' => $this->admin->id,
+        'format' => ExportFormat::Csv,
+        'file_path' => 'evaluation-exports/missing.csv',
+        'file_name' => 'aaa-evaluation.csv',
+    ]);
+
+    Storage::disk('local')->assertMissing('evaluation-exports/missing.csv');
+
+    Sanctum::actingAs($this->admin);
+
+    $response = $this->get('/api/v1/exports/'.$export->uuid.'/download')->assertOk();
+
+    Storage::disk('local')->assertExists('evaluation-exports/missing.csv');
+
+    expect($response->streamedContent())->toContain('record_type');
+});
+
+test('the job marks an export failed when the evaluation cannot be built', function () {
+    Storage::fake('local');
+    config()->set('aaa.exports.disk', 'local');
+
+    $session = InspectionSession::factory()->forTeam($this->team)->create([
+        'status' => SessionStatus::Draft,
+    ]);
+
+    $export = ReportExport::factory()->create([
+        'session_id' => $session->id,
+        'requested_by' => $this->admin->id,
+        'format' => ExportFormat::Csv,
+    ]);
+
+    Bus::dispatchSync(new GenerateSessionEvaluationExport($export));
+
+    expect($export->refresh()->status)->toBe(ExportStatus::Failed)
+        ->and($export->error)->toBe('The report could not be generated.');
+});
+
 /**
  * @return array{0: InspectionSession, 1: array<int, SessionSample>}
  */

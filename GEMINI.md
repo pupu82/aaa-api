@@ -80,7 +80,7 @@ An unauthenticated guest can register.
 
 Only an admin reactivates an `inactive` account, through `POST /users/{user}/reactivate` and never by the account itself. A team is required only when the account has none; the original approval trail stays unchanged.
 
-`PATCH /users/{user}` changes only `name` and `team_id`. A user may rename their own account but only an admin changes a team. `employee_code`, `role`, `status` and passwords are never mass-assigned from an update request; they have dedicated actions.
+`PATCH /users/{user}` changes only `name` and `team_id`. A user may rename their own account but only an admin changes a team. `employee_code`, `role`, `status` and passwords are never mass-assigned from an update request; they have dedicated actions. Moving an account to another team clears its `line_id`, because a line belongs to one plant; assign the line again through the spreadsheet import.
 
 ## 5. Data Rules
 
@@ -88,6 +88,7 @@ Only an admin reactivates an `inactive` account, through `POST /users/{user}/rea
 
 - Unique `employee_code` (an internal employee code, not a national ID number). Stored values are UPPERCASE; login and every write path normalize case, and `employee_code` stays immutable through the API.
 - Every user has a `uuid`. The `uuid` is the public identifier. The bigint `id` stays internal and is never exposed for users.
+- A user may reference one `line_id`. The line must belong to the same plant as the user's team. Assign it through the spreadsheet import with `line_code`; moving the user to another team clears it.
 
 ### Master Data
 

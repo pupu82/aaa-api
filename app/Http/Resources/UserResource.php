@@ -31,6 +31,11 @@ class UserResource extends JsonResource
                 'id' => $this->team->id,
                 'name' => $this->team->name,
             ]),
+            'line' => $this->whenLoaded('line', fn (): ?array => $this->line === null ? null : [
+                'id' => $this->line->id,
+                'code' => $this->line->code,
+                'name' => $this->line->name,
+            ]),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

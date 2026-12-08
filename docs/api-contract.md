@@ -1,6 +1,6 @@
 # API contract
 
-Contract revision: 26
+Contract revision: 27
 
 This file is owned by the Laravel repository. The Flutter repository keeps a copy and must treat it as the only source of truth for the HTTP API.
 
@@ -146,16 +146,17 @@ Import is a two-step flow. `POST /api/v1/users/import/preview` accepts a multipa
 File rules:
 
 - Accepted formats are `xlsx` and `csv`; the default limits are 5 MB and 1,000 data rows. Oversized or badly formed files return `422` `validation_failed` keyed on `file`.
-- The first row must contain `employee_code`, `name` and `team_name`. `reset_password` is optional. Headings are normalized to snake_case, so `Employee Code` and `Team Name` are accepted.
+- The first row must contain `employee_code`, `name` and `team_name`. `line_code` and `reset_password` are optional. Headings are normalized to snake_case, so `Employee Code` and `Team Name` are accepted.
 - `employee_code` and `name` are trimmed. Codes are normalized to UPPERCASE. Maximum lengths are 30 and 100 characters.
 - `team_name` is an exact, case-insensitive match against one non-deleted team. A missing name or no match is an error; more than one match is an error.
+- `line_code` is an exact, case-insensitive match against one non-deleted line of the resolved team's plant. A line from another plant or an unknown code is an error. An empty cell assigns no line; on an existing account it clears the line.
 - `reset_password` accepts blank, `false`, `0`, `no` or `n` to leave the password alone, and `true`, `1`, `yes` or `y` to force a reset. Any other value is an error.
 
 Row rules:
 
 - A normalized code not present among active accounts means create a new `active` inspector with a server-generated temporary password, `registered_via: admin` and `must_change_password: true`. An empty code is a skipped row.
-- An existing non-deleted code means update only `name` and `team_id`. Role, status, employee code and password are preserved. With `reset_password` true, the password is also reset.
-- Every skipped row is reported; one bad row never aborts the other rows. Issue codes are `employee_code_required`, `employee_code_too_long`, `name_required`, `name_too_long`, `reset_password_invalid`, `team_not_found`, `team_name_ambiguous`, `duplicate_in_file` and `employee_code_deleted`. A code used by more than one row is skipped on every occurrence. A soft-deleted code is never revived.
+- An existing non-deleted code means update only `name`, `team_id` and `line_id`. Role, status, employee code and password are preserved. With `reset_password` true, the password is also reset.
+- Every skipped row is reported; one bad row never aborts the other rows. Issue codes are `employee_code_required`, `employee_code_too_long`, `name_required`, `name_too_long`, `reset_password_invalid`, `team_not_found`, `team_name_ambiguous`, `line_not_found`, `duplicate_in_file` and `employee_code_deleted`. A code used by more than one row is skipped on every occurrence. A soft-deleted code is never revived.
 - Confirmation re-checks the current database state. Temporary passwords are generated only during confirmation, returned once in that response, and never stored in the preview or activity log.
 
 ### Forgotten password and break-glass recovery
@@ -210,7 +211,7 @@ The command prints the new temporary password once, revokes existing tokens, set
 
 An admin cannot approve, reset the password of, reactivate, deactivate or delete their own account, and cannot deactivate or delete the last active admin (`403` `forbidden`). Approving an account that is not `pending` returns `422` `validation_failed` keyed on `user`.
 
-`PATCH /users/{user}` only changes `name` and `team_id`. `employee_code`, `role`, `status`, `password` and the approval columns are rejected with `422` `validation_failed`; those have their own actions. A user editing their own account can change `name` but not `team_id` (`403` `forbidden`). Changing a team does not reset the account status or require re-approval.
+`PATCH /users/{user}` only changes `name` and `team_id`. `employee_code`, `role`, `status`, `password` and the approval columns are rejected with `422` `validation_failed`; those have their own actions. A user editing their own account can change `name` but not `team_id` (`403` `forbidden`). Changing a team does not reset the account status or require re-approval. Because a line belongs to one plant, moving an account to another team clears its line; assign the line again through the import.
 
 `POST /users/{user}/reactivate` only accepts an `inactive` account; anything else returns `422` `validation_failed` keyed on `user`. The previous approval trail is kept. A `team_id` is required only when the account has no team, because an inspector without a team cannot join a session.
 
@@ -399,11 +400,12 @@ User:
   "must_change_password": false,
   "approved_at": "2026-11-08T07:30:00+00:00",
   "team": { "id": 3, "name": "Line 1" },
+  "line": { "id": 7, "code": "STT-1", "name": "STT-1" },
   "created_at": "2026-11-08T07:30:00+00:00"
 }
 ```
 
-`team` is `null` when no team is assigned. `approved_at` is `null` until approved.
+`team` and `line` are `null` when none is assigned. `approved_at` is `null` until approved.
 
 Plant: `id`, `code`, `name`, `is_active`, `created_at`.
 
@@ -449,10 +451,12 @@ User import preview:
         "employee_code": "EMP-1000",
         "name": "Siti Inspector",
         "team_name": "QC A",
+        "line_code": "STT-1",
         "reset_password": false,
         "action": "create",
         "issues": [],
         "team_id": 3,
+        "line_id": 7,
         "user_id": null
       }
     ]

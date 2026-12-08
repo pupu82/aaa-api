@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Exports\CreateSessionEvaluationExport;
+use App\Actions\Exports\StoreSessionEvaluationExport;
 use App\Enums\ExportFormat;
 use App\Enums\ExportStatus;
 use App\Http\Requests\StoreSessionExportRequest;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class ReportExportController extends Controller
 {
@@ -47,12 +49,32 @@ class ReportExportController extends Controller
 
     /**
      * Download a completed export from its configured disk.
+     *
+     * The queue worker and the web service may run on separate filesystems.
+     * When the worker wrote the file somewhere the web service cannot read,
+     * the completed export is rebuilt locally before streaming it.
      */
-    public function download(ReportExport $export): StreamedResponse
-    {
+    public function download(
+        ReportExport $export,
+        StoreSessionEvaluationExport $storeExport,
+    ): StreamedResponse {
         $this->assertReady($export);
 
         $disk = Storage::disk(config('aaa.exports.disk'));
+
+        if (! $disk->exists($export->file_path)) {
+            try {
+                $export = $storeExport->handle($export);
+            } catch (Throwable $exception) {
+                report($exception);
+
+                throw ValidationException::withMessages([
+                    'export' => 'The report file is no longer available.',
+                ]);
+            }
+
+            $disk = Storage::disk(config('aaa.exports.disk'));
+        }
 
         if (! $disk->exists($export->file_path)) {
             throw ValidationException::withMessages([

@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Enums\RegistrationSource;
 use App\Enums\Role;
 use App\Enums\UserStatus;
+use App\Models\Line;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -36,6 +37,7 @@ class UserFactory extends Factory
             'registered_via' => RegistrationSource::SelfRegistered,
             'must_change_password' => false,
             'team_id' => null,
+            'line_id' => null,
             'approved_by' => null,
             'approved_at' => null,
         ];
@@ -97,6 +99,13 @@ class UserFactory extends Factory
     {
         return $this->state(fn (): array => [
             'team_id' => $team->id,
+        ]);
+    }
+
+    public function forLine(Line $line): static
+    {
+        return $this->state(fn (): array => [
+            'line_id' => $line->id,
         ]);
     }
 }

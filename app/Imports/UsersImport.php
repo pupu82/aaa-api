@@ -17,7 +17,7 @@ use Stringable;
  */
 class UsersImport implements OnEachRow, SkipsEmptyRows, WithHeadingRow, WithLimit
 {
-    /** @var list<array{row: int, employee_code: ?string, name: ?string, team_name: ?string, reset_password: ?string}> */
+    /** @var list<array{row: int, employee_code: ?string, name: ?string, team_name: ?string, line_code: ?string, reset_password: ?string}> */
     private array $rows = [];
 
     public function __construct(private readonly int $limit) {}
@@ -34,12 +34,13 @@ class UsersImport implements OnEachRow, SkipsEmptyRows, WithHeadingRow, WithLimi
             'employee_code' => $this->value($row, 'employee_code'),
             'name' => $this->value($row, 'name'),
             'team_name' => $this->value($row, 'team_name'),
+            'line_code' => $this->value($row, 'line_code'),
             'reset_password' => $this->value($row, 'reset_password'),
         ];
     }
 
     /**
-     * @return list<array{row: int, employee_code: ?string, name: ?string, team_name: ?string, reset_password: ?string}>
+     * @return list<array{row: int, employee_code: ?string, name: ?string, team_name: ?string, line_code: ?string, reset_password: ?string}>
      */
     public function rows(): array
     {

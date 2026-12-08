@@ -51,7 +51,7 @@ class AuthController extends Controller
         return response()->json([
             'token' => $user->createToken('api')->plainTextToken,
             'token_type' => 'Bearer',
-            'user' => new UserResource($user->loadMissing('team')),
+            'user' => new UserResource($user->loadMissing(['team', 'line'])),
         ]);
     }
 
@@ -72,7 +72,7 @@ class AuthController extends Controller
      */
     public function me(Request $request): UserResource
     {
-        return new UserResource($request->user()->loadMissing('team'));
+        return new UserResource($request->user()->loadMissing(['team', 'line']));
     }
 
     /**

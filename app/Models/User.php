@@ -25,6 +25,7 @@ use Laravel\Sanctum\HasApiTokens;
     'name',
     'password',
     'team_id',
+    'line_id',
 ])]
 #[Hidden(['password'])]
 class User extends Authenticatable
@@ -70,6 +71,11 @@ class User extends Authenticatable
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
+    }
+
+    public function line(): BelongsTo
+    {
+        return $this->belongsTo(Line::class);
     }
 
     public function approver(): BelongsTo

@@ -49,7 +49,7 @@ test('master data relations work', function () {
     $plant = Plant::factory()->create();
     $line = Line::factory()->for($plant)->create();
     $team = Team::factory()->for($plant)->create();
-    $user = User::factory()->forTeam($team)->create();
+    $user = User::factory()->forTeam($team)->forLine($line)->create();
     $partType = PartType::factory()->create();
     $sample = Sample::factory()->defect()->for($partType)->create();
 
@@ -59,6 +59,8 @@ test('master data relations work', function () {
         ->and($plant->teams->contains($team))->toBeTrue()
         ->and($user->team->is($team))->toBeTrue()
         ->and($team->users->contains($user))->toBeTrue()
+        ->and($user->line->is($line))->toBeTrue()
+        ->and($line->users->contains($user))->toBeTrue()
         ->and($sample->partType->is($partType))->toBeTrue()
         ->and($partType->samples->contains($sample))->toBeTrue()
         ->and($sample->answer_key)->toBe(Verdict::Defect);

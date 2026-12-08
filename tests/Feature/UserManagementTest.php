@@ -2,6 +2,8 @@
 
 use App\Enums\Role;
 use App\Enums\UserStatus;
+use App\Models\Line;
+use App\Models\Plant;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -344,6 +346,40 @@ test('an admin can rename another account and move it to another team', function
 
     expect($target->name)->toBe('New Name')
         ->and($target->team_id)->toBe($team->id);
+});
+
+test('the user resource exposes the assigned line', function () {
+    $admin = User::factory()->admin()->create();
+    $team = Team::factory()->create();
+    $line = Line::factory()->create([
+        'plant_id' => $team->plant_id,
+        'code' => 'STT-1',
+    ]);
+    $target = User::factory()->forTeam($team)->forLine($line)->create();
+    Sanctum::actingAs($admin);
+
+    $this->getJson('/api/v1/users/'.$target->uuid)
+        ->assertOk()
+        ->assertJsonPath('data.line.id', $line->id)
+        ->assertJsonPath('data.line.code', 'STT-1')
+        ->assertJsonPath('data.line.name', $line->name);
+});
+
+test('moving an account to another team clears its line', function () {
+    $admin = User::factory()->admin()->create();
+    $plant = Plant::factory()->create();
+    $team = Team::factory()->for($plant)->create();
+    $line = Line::factory()->for($plant)->create();
+    $otherTeam = Team::factory()->create();
+    $target = User::factory()->forTeam($team)->forLine($line)->create();
+    Sanctum::actingAs($admin);
+
+    $this->patchJson('/api/v1/users/'.$target->uuid, ['team_id' => $otherTeam->id])
+        ->assertOk()
+        ->assertJsonPath('data.team.id', $otherTeam->id)
+        ->assertJsonPath('data.line', null);
+
+    expect($target->refresh()->line_id)->toBeNull();
 });
 
 test('a user can rename their own account but cannot move themselves to another team', function () {

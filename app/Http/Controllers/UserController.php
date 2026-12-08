@@ -32,7 +32,7 @@ class UserController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $users = User::query()
-            ->with('team')
+            ->with(['team', 'line'])
             ->when(
                 $request->filled('status'),
                 fn ($query) => $query->where('status', $request->string('status')->toString()),
@@ -60,7 +60,7 @@ class UserController extends Controller
 
         $user = $createUser->handle($request->user(), $request->validated(), $temporaryPassword);
 
-        return (new UserResource($user->load('team')))
+        return (new UserResource($user->load(['team', 'line'])))
             ->additional([
                 'temporary_password' => $temporaryPassword,
             ])
@@ -73,7 +73,7 @@ class UserController extends Controller
      */
     public function show(User $user): UserResource
     {
-        return new UserResource($user->loadMissing('team'));
+        return new UserResource($user->loadMissing(['team', 'line']));
     }
 
     /**
@@ -88,7 +88,7 @@ class UserController extends Controller
         }
 
         return new UserResource(
-            $updateUser->handle($request->user(), $user, $request->validated())->load('team'),
+            $updateUser->handle($request->user(), $user, $request->validated())->load(['team', 'line']),
         );
     }
 
@@ -103,7 +103,7 @@ class UserController extends Controller
             $request->user(),
         );
 
-        return new UserResource($user->load('team'));
+        return new UserResource($user->load(['team', 'line']));
     }
 
     /**
@@ -121,7 +121,7 @@ class UserController extends Controller
 
         $user = $resetUserPassword->handle($user, $temporaryPassword, $request->user(), ['source' => 'api']);
 
-        return (new UserResource($user->load('team')))
+        return (new UserResource($user->load(['team', 'line'])))
             ->additional([
                 'temporary_password' => $temporaryPassword,
             ])
@@ -144,7 +144,7 @@ class UserController extends Controller
             $request->user(),
         );
 
-        return new UserResource($user->load('team'));
+        return new UserResource($user->load(['team', 'line']));
     }
 
     /**
@@ -152,7 +152,7 @@ class UserController extends Controller
      */
     public function deactivate(Request $request, User $user, DeactivateUser $deactivateUser): UserResource
     {
-        return new UserResource($deactivateUser->handle($user, $request->user())->load('team'));
+        return new UserResource($deactivateUser->handle($user, $request->user())->load(['team', 'line']));
     }
 
     /**

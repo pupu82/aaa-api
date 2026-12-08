@@ -5,6 +5,8 @@ use App\Enums\RegistrationSource;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Models\ActivityLog;
+use App\Models\Line;
+use App\Models\Plant;
 use App\Models\Team;
 use App\Models\User;
 use App\Models\UserImportBatch;
@@ -114,7 +116,7 @@ test('an admin can download the xlsx user import template', function () {
     $spreadsheet = IOFactory::load($response->getFile()->getPathname());
 
     expect($spreadsheet->getActiveSheet()->toArray(null, true, true, false)[0])
-        ->toBe(['employee_code', 'name', 'team_name', 'reset_password']);
+        ->toBe(['employee_code', 'name', 'team_name', 'line_code', 'reset_password']);
 });
 
 test('an admin can download the csv user import template', function () {
@@ -128,7 +130,7 @@ test('an admin can download the csv user import template', function () {
         ->and($response->headers->get('Content-Type'))->toContain('text/csv');
 
     expect(file_get_contents($response->getFile()->getPathname()))
-        ->toContain('"employee_code","name","team_name","reset_password"');
+        ->toContain('"employee_code","name","team_name","line_code","reset_password"');
 });
 
 test('an invalid template format is rejected', function () {
@@ -255,6 +257,7 @@ test('confirming creates active inspectors, updates existing users and returns t
         ->and($newUser->registered_via)->toBe(RegistrationSource::Admin)
         ->and($newUser->must_change_password)->toBeTrue()
         ->and($newUser->team_id)->toBe($team->id)
+        ->and($newUser->line_id)->toBeNull()
         ->and($newUser->approved_by)->toBe($admin->id)
         ->and(Hash::check($temporaryPassword, $newUser->password))->toBeTrue();
 
@@ -269,6 +272,99 @@ test('confirming creates active inspectors, updates existing users and returns t
     expect(UserImportBatch::where('uuid', $batchId)->firstOrFail()->confirmed_at)->not->toBeNull()
         ->and(ActivityLog::where('action', ActivityAction::UserImported)->exists())->toBeTrue()
         ->and(ActivityLog::where('action', ActivityAction::UserUpdated)->exists())->toBeTrue();
+});
+
+test('an import assigns a line that belongs to the same plant as the team', function () {
+    [$admin, $team] = importAdminAndTeam();
+    $line = Line::factory()->create([
+        'plant_id' => $team->plant_id,
+        'code' => 'STT-1',
+        'name' => 'STT-1',
+    ]);
+
+    $csv = implode("\n", [
+        'employee_code,name,team_name,line_code,reset_password',
+        'emp-line,Line Inspector,qc a,stt-1,',
+        '',
+    ]);
+
+    Sanctum::actingAs($admin);
+
+    $preview = $this->post('/api/v1/users/import/preview', ['file' => userImportCsv($csv)])
+        ->assertCreated()
+        ->assertJsonPath('data.rows.0.line_code', 'STT-1')
+        ->assertJsonPath('data.rows.0.line_id', $line->id)
+        ->assertJsonPath('data.rows.0.action', 'create');
+
+    $this->post('/api/v1/users/import/'.$preview->json('data.id').'/confirm')->assertOk();
+
+    expect(User::where('employee_code', 'EMP-LINE')->firstOrFail()->line_id)->toBe($line->id);
+});
+
+test('an import rejects a missing line or a line from another plant', function () {
+    [$admin, $team] = importAdminAndTeam();
+    $otherPlant = Plant::factory()->create();
+    Line::factory()->create([
+        'plant_id' => $otherPlant->id,
+        'code' => 'OTHER-1',
+        'name' => 'OTHER-1',
+    ]);
+
+    $csv = implode("\n", [
+        'employee_code,name,team_name,line_code,reset_password',
+        'EMP-OTHER,Other Plant Line,QC A,OTHER-1,',
+        'EMP-MISSING,Missing Line,QC A,NOPE-1,',
+        '',
+    ]);
+
+    Sanctum::actingAs($admin);
+
+    $response = $this->post('/api/v1/users/import/preview', ['file' => userImportCsv($csv)])
+        ->assertCreated()
+        ->assertJsonPath('data.counts.skip', 2)
+        ->assertJsonPath('data.rows.0.issues.0', 'line_not_found')
+        ->assertJsonPath('data.rows.0.line_id', null)
+        ->assertJsonPath('data.rows.1.issues.0', 'line_not_found');
+
+    $this->post('/api/v1/users/import/'.$response->json('data.id').'/confirm')
+        ->assertOk()
+        ->assertJsonPath('data.counts.skipped', 2);
+
+    expect(User::where('employee_code', 'EMP-OTHER')->exists())->toBeFalse()
+        ->and(User::where('employee_code', 'EMP-MISSING')->exists())->toBeFalse();
+});
+
+test('an import replaces or clears the line of an existing account', function () {
+    [$admin, $team] = importAdminAndTeam();
+    $oldLine = Line::factory()->create(['plant_id' => $team->plant_id, 'code' => 'OLD-1']);
+    $newLine = Line::factory()->create(['plant_id' => $team->plant_id, 'code' => 'NEW-1']);
+    $user = User::factory()->forTeam($team)->forLine($oldLine)->create(['employee_code' => 'EMP-LINE']);
+
+    Sanctum::actingAs($admin);
+
+    $replace = $this->post('/api/v1/users/import/preview', [
+        'file' => userImportCsv(implode("\n", [
+            'employee_code,name,team_name,line_code,reset_password',
+            'EMP-LINE,Renamed,QC A,NEW-1,',
+            '',
+        ])),
+    ])->assertCreated();
+
+    $this->post('/api/v1/users/import/'.$replace->json('data.id').'/confirm')->assertOk();
+
+    expect($user->fresh()->line_id)->toBe($newLine->id);
+
+    $clear = $this->post('/api/v1/users/import/preview', [
+        'file' => userImportCsv(implode("\n", [
+            'employee_code,name,team_name,line_code,reset_password',
+            'EMP-LINE,Renamed Again,QC A,,',
+            '',
+        ])),
+    ])->assertCreated();
+
+    $this->post('/api/v1/users/import/'.$clear->json('data.id').'/confirm')->assertOk();
+
+    expect($user->fresh()->line_id)->toBeNull();
 });
 
 test('an explicit reset_password column resets an existing password and revokes tokens', function () {
