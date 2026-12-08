@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions\Grr;
+namespace App\Actions\Aaa;
 
 /**
  * Attribute Agreement Analysis metrics for one inspector, as percentages with

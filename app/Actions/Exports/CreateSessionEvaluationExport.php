@@ -30,7 +30,7 @@ class CreateSessionEvaluationExport
             'requested_by' => $actor->id,
             'format' => $format,
             'status' => ExportStatus::Pending,
-            'file_name' => sprintf('grr-evaluation-%s.%s', Str::slug($session->token), $format->value),
+            'file_name' => sprintf('aaa-evaluation-%s.%s', Str::slug($session->token), $format->value),
         ]);
 
         GenerateSessionEvaluationExport::dispatch($export);

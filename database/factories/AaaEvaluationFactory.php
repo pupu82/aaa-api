@@ -3,14 +3,14 @@
 namespace Database\Factories;
 
 use App\Enums\Judgement;
-use App\Models\GrrEvaluation;
+use App\Models\AaaEvaluation;
 use App\Models\SessionParticipant;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<GrrEvaluation>
+ * @extends Factory<AaaEvaluation>
  */
-class GrrEvaluationFactory extends Factory
+class AaaEvaluationFactory extends Factory
 {
     /**
      * Define the model's default state.

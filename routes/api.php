@@ -1,10 +1,11 @@
 <?php
 
+use App\Http\Controllers\AaaEvaluationController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\GrrEvaluationController;
 use App\Http\Controllers\InspectionResultController;
 use App\Http\Controllers\InspectionSessionController;
+use App\Http\Controllers\LineController;
 use App\Http\Controllers\PartTypeController;
 use App\Http\Controllers\PlantController;
 use App\Http\Controllers\ReportExportController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserImportController;
 use App\Models\ActivityLog;
 use App\Models\InspectionSession;
+use App\Models\Line;
 use App\Models\PartType;
 use App\Models\Plant;
 use App\Models\Sample;
@@ -72,6 +74,13 @@ Route::prefix('v1')->group(function () {
             Route::match(['put', 'patch'], '/plants/{plant}', [PlantController::class, 'update'])->can('update', 'plant');
             Route::delete('/plants/{plant}', [PlantController::class, 'destroy'])->can('delete', 'plant');
 
+            // Lines
+            Route::get('/lines', [LineController::class, 'index'])->can('viewAny', Line::class);
+            Route::post('/lines', [LineController::class, 'store'])->can('create', Line::class);
+            Route::get('/lines/{line}', [LineController::class, 'show'])->can('view', 'line');
+            Route::match(['put', 'patch'], '/lines/{line}', [LineController::class, 'update'])->can('update', 'line');
+            Route::delete('/lines/{line}', [LineController::class, 'destroy'])->can('delete', 'line');
+
             // Part types
             Route::get('/part-types', [PartTypeController::class, 'index'])->can('viewAny', PartType::class);
             Route::post('/part-types', [PartTypeController::class, 'store'])->can('create', PartType::class);
@@ -105,7 +114,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/sessions/{session}/current-sample', [InspectionSessionController::class, 'currentSample'])->can('viewCurrentSample', 'session');
             Route::get('/sessions/{session}/results', [InspectionResultController::class, 'index'])->can('viewResults', 'session');
             Route::post('/sessions/{session}/results', [InspectionResultController::class, 'store'])->can('submitResult', 'session');
-            Route::get('/sessions/{session}/evaluation', [GrrEvaluationController::class, 'show'])->can('viewEvaluation', 'session');
+            Route::get('/sessions/{session}/evaluation', [AaaEvaluationController::class, 'show'])->can('viewEvaluation', 'session');
             Route::post('/sessions/{session}/exports', [ReportExportController::class, 'store'])
                 ->can('export', 'session')
                 ->name('exports.store');

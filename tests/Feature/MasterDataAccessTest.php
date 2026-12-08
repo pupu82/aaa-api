@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Line;
 use App\Models\PartType;
 use App\Models\Plant;
 use App\Models\Sample;
@@ -7,7 +8,7 @@ use App\Models\Team;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 
-function masterDataRoutes(Plant $plant, PartType $partType, Team $team, Sample $sample): array
+function masterDataRoutes(Plant $plant, Line $line, PartType $partType, Team $team, Sample $sample): array
 {
     return [
         ['GET', '/api/v1/plants'],
@@ -15,6 +16,11 @@ function masterDataRoutes(Plant $plant, PartType $partType, Team $team, Sample $
         ['GET', '/api/v1/plants/'.$plant->id],
         ['PATCH', '/api/v1/plants/'.$plant->id],
         ['DELETE', '/api/v1/plants/'.$plant->id],
+        ['GET', '/api/v1/lines'],
+        ['POST', '/api/v1/lines'],
+        ['GET', '/api/v1/lines/'.$line->id],
+        ['PATCH', '/api/v1/lines/'.$line->id],
+        ['DELETE', '/api/v1/lines/'.$line->id],
         ['GET', '/api/v1/part-types'],
         ['POST', '/api/v1/part-types'],
         ['GET', '/api/v1/part-types/'.$partType->id],
@@ -37,11 +43,12 @@ function masterDataRoutes(Plant $plant, PartType $partType, Team $team, Sample $
 function masterDataRecords(): array
 {
     $plant = Plant::factory()->create();
+    $line = Line::factory()->create(['plant_id' => $plant->id]);
     $partType = PartType::factory()->create();
     $team = Team::factory()->create(['plant_id' => $plant->id]);
     $sample = Sample::factory()->create(['part_type_id' => $partType->id]);
 
-    return [$plant, $partType, $team, $sample];
+    return [$plant, $line, $partType, $team, $sample];
 }
 
 test('every master data route requires authentication', function () {
@@ -63,13 +70,15 @@ test('inspectors cannot access master data at all', function () {
 });
 
 test('managers can read master data but cannot change it', function () {
-    [$plant, $partType, $team, $sample] = masterDataRecords();
+    [$plant, $line, $partType, $team, $sample] = masterDataRecords();
 
     Sanctum::actingAs(User::factory()->manager()->create());
 
     $reads = [
         '/api/v1/plants',
         '/api/v1/plants/'.$plant->id,
+        '/api/v1/lines',
+        '/api/v1/lines/'.$line->id,
         '/api/v1/part-types',
         '/api/v1/part-types/'.$partType->id,
         '/api/v1/teams',
@@ -87,6 +96,9 @@ test('managers can read master data but cannot change it', function () {
         ['POST', '/api/v1/plants'],
         ['PATCH', '/api/v1/plants/'.$plant->id],
         ['DELETE', '/api/v1/plants/'.$plant->id],
+        ['POST', '/api/v1/lines'],
+        ['PATCH', '/api/v1/lines/'.$line->id],
+        ['DELETE', '/api/v1/lines/'.$line->id],
         ['POST', '/api/v1/part-types'],
         ['PATCH', '/api/v1/part-types/'.$partType->id],
         ['DELETE', '/api/v1/part-types/'.$partType->id],
@@ -104,7 +116,7 @@ test('managers can read master data but cannot change it', function () {
 });
 
 test('a manager can see answer keys in the sample response', function () {
-    [, , , $sample] = masterDataRecords();
+    [, , , , $sample] = masterDataRecords();
 
     Sanctum::actingAs(User::factory()->manager()->create());
 

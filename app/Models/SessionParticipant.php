@@ -51,6 +51,6 @@ class SessionParticipant extends Model
 
     public function evaluation(): HasOne
     {
-        return $this->hasOne(GrrEvaluation::class, 'participant_id');
+        return $this->hasOne(AaaEvaluation::class, 'participant_id');
     }
 }

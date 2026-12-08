@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions\Grr;
+namespace App\Actions\Aaa;
 
 use App\Enums\AnswerOutcome;
 use App\Enums\Verdict;

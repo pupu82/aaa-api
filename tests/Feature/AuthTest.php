@@ -4,7 +4,7 @@ use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Models\User;
 
-function grrRegistrationPayload(array $overrides = []): array
+function aaaRegistrationPayload(array $overrides = []): array
 {
     return array_merge([
         'employee_code' => 'EMP-1000',
@@ -15,7 +15,7 @@ function grrRegistrationPayload(array $overrides = []): array
 }
 
 test('self registration creates a pending inspector', function () {
-    $this->postJson('/api/v1/register', grrRegistrationPayload())
+    $this->postJson('/api/v1/register', aaaRegistrationPayload())
         ->assertStatus(202)
         ->assertExactJson(['message' => 'Registration received, pending approval.']);
 
@@ -30,7 +30,7 @@ test('self registration creates a pending inspector', function () {
 });
 
 test('self registration stores a mixed case employee code in uppercase', function () {
-    $this->postJson('/api/v1/register', grrRegistrationPayload([
+    $this->postJson('/api/v1/register', aaaRegistrationPayload([
         'employee_code' => 'emp-1234',
     ]))->assertStatus(202);
 
@@ -42,7 +42,7 @@ test('self registration stores a mixed case employee code in uppercase', functio
 test('registration treats an existing code in another case as a duplicate', function () {
     User::factory()->create(['employee_code' => 'EMP-1000']);
 
-    $this->postJson('/api/v1/register', grrRegistrationPayload([
+    $this->postJson('/api/v1/register', aaaRegistrationPayload([
         'employee_code' => 'emp-1000',
     ]))->assertStatus(202);
 
@@ -50,7 +50,7 @@ test('registration treats an existing code in another case as a duplicate', func
 });
 
 test('self registration ignores a role sent by the client', function () {
-    $this->postJson('/api/v1/register', grrRegistrationPayload(['role' => 'admin']))
+    $this->postJson('/api/v1/register', aaaRegistrationPayload(['role' => 'admin']))
         ->assertStatus(202);
 
     expect(User::query()->where('employee_code', 'EMP-1000')->firstOrFail()->role)
@@ -60,8 +60,8 @@ test('self registration ignores a role sent by the client', function () {
 test('registration returns the same response whether the code exists or not', function () {
     User::factory()->create(['employee_code' => 'EMP-1000']);
 
-    $existing = $this->postJson('/api/v1/register', grrRegistrationPayload(['employee_code' => 'EMP-1000']));
-    $unknown = $this->postJson('/api/v1/register', grrRegistrationPayload(['employee_code' => 'EMP-2000']));
+    $existing = $this->postJson('/api/v1/register', aaaRegistrationPayload(['employee_code' => 'EMP-1000']));
+    $unknown = $this->postJson('/api/v1/register', aaaRegistrationPayload(['employee_code' => 'EMP-2000']));
 
     expect($existing->status())->toBe($unknown->status())
         ->and($existing->json())->toBe($unknown->json());
@@ -71,19 +71,19 @@ test('registration returns the same response whether the code exists or not', fu
 });
 
 test('registration validates the password confirmation', function () {
-    $this->postJson('/api/v1/register', grrRegistrationPayload([
+    $this->postJson('/api/v1/register', aaaRegistrationPayload([
         'password_confirmation' => 'does-not-match',
     ]))->assertStatus(422)->assertJsonValidationErrors('password');
 });
 
 test('registration is throttled after five attempts', function () {
     foreach (range(1, 5) as $attempt) {
-        $this->postJson('/api/v1/register', grrRegistrationPayload([
+        $this->postJson('/api/v1/register', aaaRegistrationPayload([
             'employee_code' => "EMP-30{$attempt}",
         ]))->assertStatus(202);
     }
 
-    $this->postJson('/api/v1/register', grrRegistrationPayload([
+    $this->postJson('/api/v1/register', aaaRegistrationPayload([
         'employee_code' => 'EMP-306',
     ]))->assertStatus(429);
 });

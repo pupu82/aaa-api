@@ -9,7 +9,7 @@ test('the break-glass command rescues the last admin and prints the password onc
     $admin->createToken('api');
     $admin->createToken('api');
 
-    $exitCode = Artisan::call('grr:reset-password', [
+    $exitCode = Artisan::call('aaa:reset-password', [
         'employee_code' => 'ADMIN001',
         '--force' => true,
     ]);
@@ -37,7 +37,7 @@ test('the break-glass command rescues the last admin and prints the password onc
 test('the break-glass command accepts an employee code in any case', function () {
     $admin = User::factory()->admin()->create(['employee_code' => 'ADMIN002']);
 
-    Artisan::call('grr:reset-password', [
+    Artisan::call('aaa:reset-password', [
         'employee_code' => 'admin002',
         '--force' => true,
     ]);
@@ -49,7 +49,7 @@ test('the break-glass command accepts an employee code in any case', function ()
 test('the break-glass command refuses to run non-interactively without force', function () {
     $user = User::factory()->create(['employee_code' => 'EMP-8100']);
 
-    $exitCode = Artisan::call('grr:reset-password', [
+    $exitCode = Artisan::call('aaa:reset-password', [
         'employee_code' => 'EMP-8100',
         '--no-interaction' => true,
     ]);
@@ -63,7 +63,7 @@ test('the break-glass command refuses to run non-interactively without force', f
 test('the break-glass command aborts when the operator declines the confirmation', function () {
     $user = User::factory()->create(['employee_code' => 'EMP-8400']);
 
-    $this->artisan('grr:reset-password', ['employee_code' => 'EMP-8400'])
+    $this->artisan('aaa:reset-password', ['employee_code' => 'EMP-8400'])
         ->expectsConfirmation("Reset the password for EMP-8400 ({$user->name})?", 'no')
         ->assertExitCode(1);
 
@@ -72,7 +72,7 @@ test('the break-glass command aborts when the operator declines the confirmation
 });
 
 test('the break-glass command rejects an unknown employee code', function () {
-    $exitCode = Artisan::call('grr:reset-password', [
+    $exitCode = Artisan::call('aaa:reset-password', [
         'employee_code' => 'EMP-9999',
         '--force' => true,
     ]);
@@ -85,7 +85,7 @@ test('the break-glass command refuses a soft-deleted account', function () {
     $user = User::factory()->create(['employee_code' => 'EMP-8200']);
     $user->delete();
 
-    $exitCode = Artisan::call('grr:reset-password', [
+    $exitCode = Artisan::call('aaa:reset-password', [
         'employee_code' => 'EMP-8200',
         '--force' => true,
     ]);
@@ -97,7 +97,7 @@ test('the break-glass command refuses a soft-deleted account', function () {
 test('the break-glass command keeps the account role and status', function () {
     $user = User::factory()->pending()->create(['employee_code' => 'EMP-8300']);
 
-    $exitCode = Artisan::call('grr:reset-password', [
+    $exitCode = Artisan::call('aaa:reset-password', [
         'employee_code' => 'EMP-8300',
         '--force' => true,
     ]);

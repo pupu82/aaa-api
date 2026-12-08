@@ -1,8 +1,8 @@
 # GEMINI.md
 
-# Gauge R&R
+# Attribute Agreement Analysis (AAA)
 
-Laravel REST API backend for the Gauge R&R Flutter application. It stores attribute inspection results (`good` / `defect`), computes Attribute Agreement Analysis (AAA), and serves the results to Quality Engineers, QC Inspectors and QC Managers.
+Laravel REST API backend for the AAA Flutter application. It stores attribute inspection results (`good` / `defect`), computes Attribute Agreement Analysis (AAA), and serves the results to Quality Engineers, QC Inspectors and QC Managers.
 
 ## 1. Responsibilities And Source Documents
 
@@ -71,7 +71,7 @@ An unauthenticated guest can register.
 
 - An admin may reset another account's password through `POST /users/{user}/reset-password`. Never their own: self-change still requires `current_password`.
 - A reset generates a temporary password, returns it once, sets `must_change_password` and revokes every token of the target. Role, status and team stay unchanged.
-- For the last active admin, who has no other admin to reset them, use the server-only break-glass command `php artisan grr:reset-password <employee_code>`. It requires server access, prints the temporary password once and never bypasses HTTP authorization because it is not an HTTP route.
+- For the last active admin, who has no other admin to reset them, use the server-only break-glass command `php artisan aaa:reset-password <employee_code>`. It requires server access, prints the temporary password once and never bypasses HTTP authorization because it is not an HTTP route.
 - Never add a public "reset by employee_code" route. An employee code is not a secret.
 
 ### Account Status
@@ -91,10 +91,11 @@ Only an admin reactivates an `inactive` account, through `POST /users/{user}/rea
 
 ### Master Data
 
-Users, plants, part types, samples and teams use soft deletes.
+Users, plants, lines, part types, samples and teams use soft deletes.
 
 - Plants are buildings (BCP, UCP, Plant A to G, Warehouse A to G). They are a master table that admins extend from the application. Never hard-code the list.
-- Seeders provide only initial rows: plants, part types and the first admin. The initial admin password comes from `.env`, never from code.
+- A plant has many lines. A line belongs to exactly one plant; its `code` is unique among non-deleted lines of that plant and may repeat in another plant.
+- Seeders provide only initial rows: plants, lines, part types and the first admin. The initial admin password comes from `.env`, never from code.
 - Inspection results and evaluations are never deleted. Do not delete master data that results refer to.
 
 ### Sample Answer Keys
@@ -112,7 +113,7 @@ Users, plants, part types, samples and teams use soft deletes.
 - Results are append-only once a session is finished. Never update or delete completed results. Corrections create a new record.
 - Each inspector answers in `position` order, one sample at a time. Skipping ahead and returning to an earlier sample are both forbidden.
 - Each participant has exactly one outcome per session sample: `answered` with a `good`/`defect` verdict, or `timed_out` without a verdict.
-- The client runs the response stopwatch and sends the elapsed `response_time_ms`; the server validates and stores it. The limit is per session, defaults to `config('grr.inspection.response_time_limit_ms')` (90 seconds) and may only change while the session is a draft. Answers may be queued offline and synced later, so the server must not reject an answer only because it arrived after the limit in wall-clock time.
+- The client runs the response stopwatch and sends the elapsed `response_time_ms`; the server validates and stores it. The limit is per session, defaults to `config('aaa.inspection.response_time_limit_ms')` (90 seconds) and may only change while the session is a draft. Answers may be queued offline and synced later, so the server must not reject an answer only because it arrived after the limit in wall-clock time.
 - A session is `completed` when every participant has an outcome for every session sample. Participants may start and finish on different days; each has their own `started_at` and `completed_at`.
 - An admin can force-close an `in_progress` session when an inspector will never finish. Unfinished participants keep `completed_at` null, keep their stored answers and are not evaluated; never invent a verdict or a timeout for them.
 - Repeating an identical answer payload for the same sample is idempotent and returns the stored row, so an offline queue can retry after the session completed. A different payload for a locked sample is rejected.
@@ -141,10 +142,10 @@ The thesis labels `miss_rate` as "P false" and `false_alarm_rate` as "P mis". Th
 
 ### Calculation, Thresholds And Judgement
 
-- Put calculations in action classes under `app/Actions/Grr/`. Never in controllers, models or Flutter.
-- Thresholds come from the AIAG MSA manual and live in `config/grr.php`. Never hard-code, invent or change a value; ask first.
+- Put calculations in action classes under `app/Actions/Aaa/`. Never in controllers, models or Flutter.
+- Thresholds come from the AIAG MSA manual and live in `config/aaa.php`. Never hard-code, invent or change a value; ask first.
 - Guard against division by zero (no defect samples, no good samples). Return an explicit `null` for the affected metric instead of throwing.
-- The evaluation endpoint computes metrics on demand from the immutable verdicts of a completed session. It returns per-participant metrics plus the session-level `between_agreement`, `all_vs_standard` and `judgement` across completed participants. Do not persist `grr_evaluations` or `session_evaluations` while per-participant judgement and repeatability are unconfirmed, and return no threshold or repeatability.
+- The evaluation endpoint computes metrics on demand from the immutable verdicts of a completed session. It returns per-participant metrics plus the session-level `between_agreement`, `all_vs_standard` and `judgement` across completed participants. Do not persist `aaa_evaluations` or `session_evaluations` while per-participant judgement and repeatability are unconfirmed, and return no threshold or repeatability.
 - Session-level agreement compares only participants with `completed_at`; fewer than two makes both rates `null`. A sample is excluded when any compared participant timed out (or has no stored result), reported as `excluded_samples`. `between_agreement` is the share of compared samples where all compared participants gave the same verdict. `all_vs_standard` additionally requires that verdict to equal the session sample's answer key. This is not Kappa. An unfinished participant of a force-closed session is never compared.
 - Serialize decimal metrics as strings with two decimals (`"33.33"`); `null` means the denominator is zero or the comparison is undefined, never `0`.
 - `Judgement` values for session-level agreement are derived from `all_vs_standard`: `acceptable` (>90%), `marginal` (80–90%), `unacceptable` (<80%). Returned in the `agreement` object of the evaluation endpoint. Per-participant judgement remains unconfirmed.
@@ -177,9 +178,9 @@ Enums live in `app/Enums/` as string-backed enums: `Role`, `UserStatus`, `Regist
 ## 8. Application Structure
 
 - `app/Http/Controllers/`, `app/Http/Requests/`, `app/Http/Resources/`
-- `app/Actions/` (domain logic, AAA under `app/Actions/Grr/`, audit writes under `app/Actions/Activity/`), `app/Enums/`, `app/Models/`, `app/Jobs/`, `app/Policies/`, `app/Console/Commands/`
+- `app/Actions/` (domain logic, AAA under `app/Actions/Aaa/`, audit writes under `app/Actions/Activity/`), `app/Enums/`, `app/Models/`, `app/Jobs/`, `app/Policies/`, `app/Console/Commands/`
 - `routes/api.php` (versioned under `/api/v1`), `routes/console.php`, `bootstrap/app.php`
-- `config/grr.php` (AAA thresholds)
+- `config/aaa.php` (AAA thresholds)
 - `database/migrations/`, `database/factories/`, `database/seeders/`
 - `docs/api-contract.md`
 - `tests/Feature/` (most tests), `tests/Unit/` (tests that do not boot the app)
@@ -243,7 +244,7 @@ php artisan test --stop-on-failure
 ./vendor/bin/pint --test                 # check only
 php artisan route:list --path=api
 php artisan help <command>
-php artisan grr:reset-password EMP-1000 --force   # server-only break-glass recovery
+php artisan aaa:reset-password EMP-1000 --force   # server-only break-glass recovery
 php artisan make:migration add_session_id_to_inspection_results_table
 php artisan migrate
 php artisan migrate:status

@@ -200,7 +200,7 @@ test('only a completed session can be exported', function (SessionStatus $status
 
 test('the job writes the same metric strings and judgement as the evaluation endpoint', function () {
     Storage::fake('local');
-    config()->set('grr.exports.disk', 'local');
+    config()->set('aaa.exports.disk', 'local');
 
     [$session] = exportCompletedStudy($this);
 
@@ -232,7 +232,7 @@ test('the job writes the same metric strings and judgement as the evaluation end
 
 test('the job writes an xlsx file for the xlsx format', function () {
     Storage::fake('local');
-    config()->set('grr.exports.disk', 'local');
+    config()->set('aaa.exports.disk', 'local');
 
     [$session] = exportCompletedStudy($this);
 
@@ -253,7 +253,7 @@ test('the job writes an xlsx file for the xlsx format', function () {
 
 test('a completed export can be polled and downloaded', function () {
     Storage::fake('local');
-    config()->set('grr.exports.disk', 'local');
+    config()->set('aaa.exports.disk', 'local');
 
     [$session] = exportSession($this);
     $export = ReportExport::factory()->completed()->create([
@@ -325,7 +325,7 @@ function multiPartTypeExportSession(object $test): array
 
 test('the export writes per part type rows with the same metric strings', function () {
     Storage::fake('local');
-    config()->set('grr.exports.disk', 'local');
+    config()->set('aaa.exports.disk', 'local');
 
     [$session, $samples] = multiPartTypeExportSession($this);
 

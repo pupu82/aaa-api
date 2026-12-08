@@ -6,9 +6,10 @@ use App\Enums\RegistrationSource;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use App\Enums\Verdict;
-use App\Models\GrrEvaluation;
+use App\Models\AaaEvaluation;
 use App\Models\InspectionResult;
 use App\Models\InspectionSession;
+use App\Models\Line;
 use App\Models\PartType;
 use App\Models\Plant;
 use App\Models\Sample;
@@ -46,12 +47,15 @@ test('the user factory states set sensitive columns that are not fillable', func
 
 test('master data relations work', function () {
     $plant = Plant::factory()->create();
+    $line = Line::factory()->for($plant)->create();
     $team = Team::factory()->for($plant)->create();
     $user = User::factory()->forTeam($team)->create();
     $partType = PartType::factory()->create();
     $sample = Sample::factory()->defect()->for($partType)->create();
 
-    expect($team->plant->is($plant))->toBeTrue()
+    expect($line->plant->is($plant))->toBeTrue()
+        ->and($plant->lines->contains($line))->toBeTrue()
+        ->and($team->plant->is($plant))->toBeTrue()
         ->and($plant->teams->contains($team))->toBeTrue()
         ->and($user->team->is($team))->toBeTrue()
         ->and($team->users->contains($user))->toBeTrue()
@@ -119,12 +123,12 @@ test('participant, result and evaluation relations work', function () {
         'session_sample_id' => $sessionSample->id,
         'verdict' => Verdict::Good,
     ]);
-    $grr = GrrEvaluation::factory()->create(['participant_id' => $participant->id]);
+    $aaa = AaaEvaluation::factory()->create(['participant_id' => $participant->id]);
 
     expect($participant->session->is($session))->toBeTrue()
         ->and($participant->user->role)->toBe(Role::Inspector)
         ->and($participant->results->contains($result))->toBeTrue()
-        ->and($participant->evaluation->is($grr))->toBeTrue();
+        ->and($participant->evaluation->is($aaa))->toBeTrue();
 
     expect($result->participant->is($participant))->toBeTrue()
         ->and($result->sessionSample->is($sessionSample))->toBeTrue()
@@ -133,11 +137,11 @@ test('participant, result and evaluation relations work', function () {
         ->and($result->response_time_ms)->toBeInt()
         ->and($result->answered_at)->toBeInstanceOf(Carbon::class);
 
-    expect($grr->participant->is($participant))->toBeTrue()
-        ->and($grr->judgement)->toBe(Judgement::Acceptable)
-        ->and($grr->thresholds)->toBeArray()
-        ->and($grr->repeatability)->toBeString()
-        ->and($grr->computed_at)->toBeInstanceOf(Carbon::class);
+    expect($aaa->participant->is($participant))->toBeTrue()
+        ->and($aaa->judgement)->toBe(Judgement::Acceptable)
+        ->and($aaa->thresholds)->toBeArray()
+        ->and($aaa->repeatability)->toBeString()
+        ->and($aaa->computed_at)->toBeInstanceOf(Carbon::class);
 });
 
 test('an inspector has exactly one verdict per sample', function () {
@@ -168,6 +172,7 @@ test('a timed out result has no verdict and keeps the elapsed time', function ()
 test('every factory can create a valid record', function () {
     $factories = [
         Plant::factory(),
+        Line::factory(),
         Team::factory(),
         User::factory(),
         PartType::factory(),
@@ -177,7 +182,7 @@ test('every factory can create a valid record', function () {
         SessionSample::factory(),
         SessionParticipant::factory(),
         InspectionResult::factory(),
-        GrrEvaluation::factory(),
+        AaaEvaluation::factory(),
         SessionEvaluation::factory(),
     ];
 

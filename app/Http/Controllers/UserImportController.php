@@ -31,7 +31,7 @@ class UserImportController extends Controller
 
         return $excel->download(
             new UserImportTemplateExport,
-            'grr-user-import-template.'.$extension,
+            'aaa-user-import-template.'.$extension,
             $format === ExportFormat::Xlsx ? Excel::XLSX : Excel::CSV,
             $format === ExportFormat::Csv ? ['Content-Type' => 'text/csv'] : [],
         );

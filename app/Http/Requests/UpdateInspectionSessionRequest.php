@@ -36,8 +36,8 @@ class UpdateInspectionSessionRequest extends FormRequest
             'response_time_limit_ms' => [
                 'sometimes',
                 'integer',
-                'min:'.config('grr.inspection.response_time_limit_min_ms'),
-                'max:'.config('grr.inspection.response_time_limit_max_ms'),
+                'min:'.config('aaa.inspection.response_time_limit_min_ms'),
+                'max:'.config('aaa.inspection.response_time_limit_max_ms'),
             ],
             'sample_ids' => ['sometimes', 'array', 'min:1'],
             'sample_ids.*' => [

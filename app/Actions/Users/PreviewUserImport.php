@@ -30,7 +30,7 @@ class PreviewUserImport
 
         $this->assertHeadings($file, $readerType);
 
-        $maxRows = (int) config('grr.imports.max_rows');
+        $maxRows = (int) config('aaa.imports.max_rows');
 
         $import = new UsersImport($maxRows + 1);
         $this->excel->import($import, $file, null, $readerType);
@@ -54,7 +54,7 @@ class PreviewUserImport
                 'update' => $actions->get('update', 0),
                 'skip' => $actions->get('skip', 0),
             ],
-            'expires_at' => now()->addMinutes((int) config('grr.imports.preview_ttl_minutes')),
+            'expires_at' => now()->addMinutes((int) config('aaa.imports.preview_ttl_minutes')),
         ]);
     }
 

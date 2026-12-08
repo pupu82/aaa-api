@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             PlantSeeder::class,
+            LineSeeder::class,
             PartTypeSeeder::class,
             AdminUserSeeder::class,
         ]);

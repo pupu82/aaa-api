@@ -32,7 +32,7 @@ return [
     */
 
     'inspection' => [
-        'response_time_limit_ms' => (int) env('GRR_RESPONSE_TIME_LIMIT_MS', 90000),
+        'response_time_limit_ms' => (int) env('AAA_RESPONSE_TIME_LIMIT_MS', 90000),
         'response_time_limit_min_ms' => 5000,
         'response_time_limit_max_ms' => 600000,
     ],
@@ -49,9 +49,9 @@ return [
     */
 
     'imports' => [
-        'max_file_size_kb' => (int) env('GRR_IMPORT_MAX_FILE_SIZE_KB', 5120),
-        'max_rows' => (int) env('GRR_IMPORT_MAX_ROWS', 1000),
-        'preview_ttl_minutes' => (int) env('GRR_IMPORT_PREVIEW_TTL_MINUTES', 60),
+        'max_file_size_kb' => (int) env('AAA_IMPORT_MAX_FILE_SIZE_KB', 5120),
+        'max_rows' => (int) env('AAA_IMPORT_MAX_ROWS', 1000),
+        'preview_ttl_minutes' => (int) env('AAA_IMPORT_PREVIEW_TTL_MINUTES', 60),
     ],
 
     /*
@@ -66,7 +66,7 @@ return [
     */
 
     'exports' => [
-        'disk' => env('GRR_EXPORT_DISK', 'local'),
+        'disk' => env('AAA_EXPORT_DISK', 'local'),
         'directory' => 'evaluation-exports',
     ],
 ];

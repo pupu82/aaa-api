@@ -27,7 +27,7 @@ class PreviewUserImportRequest extends FormRequest
                 'required',
                 'file',
                 'mimes:xlsx,csv',
-                'max:'.(int) config('grr.imports.max_file_size_kb'),
+                'max:'.(int) config('aaa.imports.max_file_size_kb'),
             ],
         ];
     }

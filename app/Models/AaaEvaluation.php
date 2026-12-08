@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Judgement;
-use Database\Factories\GrrEvaluationFactory;
+use Database\Factories\AaaEvaluationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,9 +19,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'thresholds',
     'computed_at',
 ])]
-class GrrEvaluation extends Model
+class AaaEvaluation extends Model
 {
-    /** @use HasFactory<GrrEvaluationFactory> */
+    /** @use HasFactory<AaaEvaluationFactory> */
     use HasFactory;
 
     protected function casts(): array

@@ -52,7 +52,7 @@ class ReportExportController extends Controller
     {
         $this->assertReady($export);
 
-        $disk = Storage::disk(config('grr.exports.disk'));
+        $disk = Storage::disk(config('aaa.exports.disk'));
 
         if (! $disk->exists($export->file_path)) {
             throw ValidationException::withMessages([

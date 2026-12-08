@@ -41,7 +41,7 @@ class StoreInspectionResultRequest extends FormRequest
                 'required',
                 'integer',
                 'min:0',
-                'max:'.config('grr.inspection.response_time_limit_max_ms'),
+                'max:'.config('aaa.inspection.response_time_limit_max_ms'),
             ],
             'answered_at' => ['required', 'date'],
         ];

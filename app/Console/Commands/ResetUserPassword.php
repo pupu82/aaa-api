@@ -9,7 +9,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Signature('grr:reset-password
+#[Signature('aaa:reset-password
     {employee_code : Employee code of the account to recover}
     {--force : Skip the interactive confirmation}')]
 #[Description('Reset a forgotten password and print a new temporary password once')]

@@ -2,9 +2,9 @@
 
 namespace App\Jobs;
 
-use App\Actions\Grr\CalculatePartTypeEvaluations;
-use App\Actions\Grr\CalculateSessionAgreement;
-use App\Actions\Grr\CalculateSessionEvaluation;
+use App\Actions\Aaa\CalculatePartTypeEvaluations;
+use App\Actions\Aaa\CalculateSessionAgreement;
+use App\Actions\Aaa\CalculateSessionEvaluation;
 use App\Enums\ExportFormat;
 use App\Enums\ExportStatus;
 use App\Exports\SessionEvaluationExport;
@@ -50,10 +50,10 @@ class GenerateSessionEvaluationExport implements ShouldQueue
             $format = $this->export->format;
             $extension = $format->value;
             $fileName = $this->export->file_name
-                ?? sprintf('grr-evaluation-%s.%s', Str::slug($session->token), $extension);
+                ?? sprintf('aaa-evaluation-%s.%s', Str::slug($session->token), $extension);
             $path = sprintf(
                 '%s/%s-%s.%s',
-                rtrim((string) config('grr.exports.directory'), '/'),
+                rtrim((string) config('aaa.exports.directory'), '/'),
                 Str::slug($session->token),
                 $this->export->uuid,
                 $extension,
@@ -62,7 +62,7 @@ class GenerateSessionEvaluationExport implements ShouldQueue
             $excel->store(
                 $export,
                 $path,
-                config('grr.exports.disk'),
+                config('aaa.exports.disk'),
                 $format === ExportFormat::Xlsx ? Excel::XLSX : Excel::CSV,
             );
 

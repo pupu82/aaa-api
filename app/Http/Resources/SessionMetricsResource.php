@@ -2,9 +2,9 @@
 
 namespace App\Http\Resources;
 
-use App\Actions\Grr\ParticipantAttributeAgreement;
-use App\Actions\Grr\PartTypeAttributeEvaluation;
-use App\Actions\Grr\SessionAgreementResult;
+use App\Actions\Aaa\ParticipantAttributeAgreement;
+use App\Actions\Aaa\PartTypeAttributeEvaluation;
+use App\Actions\Aaa\SessionAgreementResult;
 use App\Models\InspectionSession;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;

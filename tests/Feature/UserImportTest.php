@@ -40,7 +40,7 @@ function userImportXlsx(array $rows): UploadedFile
     $spreadsheet = new Spreadsheet;
     $spreadsheet->getActiveSheet()->fromArray($rows, null, 'A1');
 
-    $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'grr-users-'.Str::uuid().'.xlsx';
+    $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'aaa-users-'.Str::uuid().'.xlsx';
     (new Xlsx($spreadsheet))->save($path);
 
     return new UploadedFile(
@@ -108,7 +108,7 @@ test('an admin can download the xlsx user import template', function () {
 
     $response = $this->get('/api/v1/users/import/template')->assertOk();
 
-    expect($response->headers->get('Content-Disposition'))->toContain('grr-user-import-template.xlsx')
+    expect($response->headers->get('Content-Disposition'))->toContain('aaa-user-import-template.xlsx')
         ->and($response->headers->get('Content-Type'))->toContain('spreadsheetml');
 
     $spreadsheet = IOFactory::load($response->getFile()->getPathname());
@@ -124,7 +124,7 @@ test('an admin can download the csv user import template', function () {
 
     $response = $this->get('/api/v1/users/import/template?format=csv')->assertOk();
 
-    expect($response->headers->get('Content-Disposition'))->toContain('grr-user-import-template.csv')
+    expect($response->headers->get('Content-Disposition'))->toContain('aaa-user-import-template.csv')
         ->and($response->headers->get('Content-Type'))->toContain('text/csv');
 
     expect(file_get_contents($response->getFile()->getPathname()))

@@ -1,6 +1,6 @@
 <?php
 
-use App\Actions\Grr\CalculateAttributeAgreement;
+use App\Actions\Aaa\CalculateAttributeAgreement;
 use App\Enums\Verdict;
 use App\Models\InspectionSession;
 use App\Models\PartType;

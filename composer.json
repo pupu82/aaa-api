@@ -1,11 +1,12 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "taekwang/aaa-api",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "REST API for the Attribute Agreement Analysis (AAA) application.",
     "keywords": [
         "laravel",
-        "framework"
+        "attribute-agreement-analysis",
+        "aaa"
     ],
     "license": "MIT",
     "require": {

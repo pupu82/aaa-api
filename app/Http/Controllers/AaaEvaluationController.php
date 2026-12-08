@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Grr\CalculatePartTypeEvaluations;
-use App\Actions\Grr\CalculateSessionAgreement;
-use App\Actions\Grr\CalculateSessionEvaluation;
+use App\Actions\Aaa\CalculatePartTypeEvaluations;
+use App\Actions\Aaa\CalculateSessionAgreement;
+use App\Actions\Aaa\CalculateSessionEvaluation;
 use App\Http\Resources\SessionMetricsResource;
 use App\Models\InspectionSession;
 
-class GrrEvaluationController extends Controller
+class AaaEvaluationController extends Controller
 {
     /**
      * Compute the attribute agreement metrics of a completed session, per

@@ -18,8 +18,8 @@ class AdminUserSeeder extends Seeder
      */
     public function run(): void
     {
-        $employeeCode = config('grr.admin_seed.employee_code');
-        $password = config('grr.admin_seed.password');
+        $employeeCode = config('aaa.admin_seed.employee_code');
+        $password = config('aaa.admin_seed.password');
 
         if (blank($password)) {
             $this->command?->warn('Skipping admin account: SEED_ADMIN_PASSWORD is not set.');
@@ -33,7 +33,7 @@ class AdminUserSeeder extends Seeder
 
         $admin = new User;
         $admin->employee_code = $employeeCode;
-        $admin->name = config('grr.admin_seed.name');
+        $admin->name = config('aaa.admin_seed.name');
         $admin->password = $password;
         $admin->role = Role::Admin;
         $admin->status = UserStatus::Active;

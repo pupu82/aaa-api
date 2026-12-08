@@ -26,6 +26,11 @@ class Plant extends Model
         ];
     }
 
+    public function lines(): HasMany
+    {
+        return $this->hasMany(Line::class);
+    }
+
     public function teams(): HasMany
     {
         return $this->hasMany(Team::class);

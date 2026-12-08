@@ -80,7 +80,7 @@ class CreateInspectionSession
             'part_type_id' => $attributes['part_type_id'],
             'session_date' => $attributes['session_date'],
             'response_time_limit_ms' => $attributes['response_time_limit_ms']
-                ?? config('grr.inspection.response_time_limit_ms'),
+                ?? config('aaa.inspection.response_time_limit_ms'),
         ]);
         $session->status = SessionStatus::Draft;
         $session->created_by = $actor->id;

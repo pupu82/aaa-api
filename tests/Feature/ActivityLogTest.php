@@ -271,7 +271,7 @@ test('the actor snapshot survives a rename', function () {
 test('the break-glass reset is logged as a system action', function () {
     $admin = User::factory()->admin()->create(['employee_code' => 'ADMIN009']);
 
-    Artisan::call('grr:reset-password', [
+    Artisan::call('aaa:reset-password', [
         'employee_code' => 'ADMIN009',
         '--force' => true,
     ]);
