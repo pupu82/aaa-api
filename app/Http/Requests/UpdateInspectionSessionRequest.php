@@ -93,13 +93,19 @@ class UpdateInspectionSessionRequest extends FormRequest
                     $validator->errors()->add('sample_ids', 'At least one sample must belong to the primary part type.');
                 }
             },
-            function (Validator $validator): void {
-                if (! $this->has('part_type_ids') || ! $this->has('sample_ids') || $validator->errors()->isNotEmpty()) {
+            function (Validator $validator) use ($session): void {
+                if (! $this->has('part_type_ids') || $validator->errors()->isNotEmpty()) {
                     return;
                 }
 
-                $partTypeIds = array_unique(array_map('intval', $this->input('part_type_ids', [])));
-                $sampleIds = $this->input('sample_ids', []);
+                $partTypeIds = array_unique(array_merge(
+                    [$session->part_type_id],
+                    array_map('intval', $this->input('part_type_ids', []))
+                ));
+
+                $sampleIds = $this->has('sample_ids')
+                    ? $this->input('sample_ids', [])
+                    : $session->sessionSamples()->pluck('sample_id')->all();
 
                 $validSampleCount = Sample::query()
                     ->whereIn('id', $sampleIds)

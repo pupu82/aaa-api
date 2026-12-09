@@ -12,6 +12,7 @@ use App\Http\Resources\LineResource;
 use App\Models\Line;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 class LineController extends Controller
@@ -27,11 +28,10 @@ class LineController extends Controller
             ->when(isset($filters['search']), function ($query) use ($filters): void {
                 $query->where(function ($query) use ($filters): void {
                     foreach ($filters['search'] as $term) {
-                        $search = '%'.$term.'%';
+                        $pattern = '%'.Str::lower($term).'%';
 
-                        $query->orWhere(fn ($query) => $query
-                            ->where('code', 'like', $search)
-                            ->orWhere('name', 'like', $search));
+                        $query->orWhereRaw('LOWER(code) LIKE ?', [$pattern])
+                            ->orWhereRaw('LOWER(name) LIKE ?', [$pattern]);
                     }
                 });
             })

@@ -12,6 +12,7 @@ use App\Http\Resources\TeamResource;
 use App\Models\Team;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 class TeamController extends Controller
@@ -27,7 +28,9 @@ class TeamController extends Controller
             ->when(isset($filters['search']), function ($query) use ($filters): void {
                 $query->where(function ($query) use ($filters): void {
                     foreach ($filters['search'] as $term) {
-                        $query->orWhere('name', 'like', '%'.$term.'%');
+                        $pattern = '%'.Str::lower($term).'%';
+
+                        $query->orWhereRaw('LOWER(name) LIKE ?', [$pattern]);
                     }
                 });
             })

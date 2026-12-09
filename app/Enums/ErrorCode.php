@@ -25,6 +25,11 @@ enum ErrorCode: string
     case ValidationFailed = 'validation_failed';
     case TooManyRequests = 'too_many_requests';
     case HttpError = 'http_error';
+    case SessionNotAcceptingAnswers = 'session_not_accepting_answers';
+    case SampleAlreadyAnswered = 'sample_already_answered';
+    case CannotModifyOwnAccount = 'cannot_modify_own_account';
+    case LastAdmin = 'last_admin';
+    case ResourceInUse = 'resource_in_use';
 
     public function httpStatus(): int
     {
@@ -33,7 +38,12 @@ enum ErrorCode: string
             self::AccountPending,
             self::AccountInactive,
             self::PasswordChangeRequired,
-            self::Forbidden => Response::HTTP_FORBIDDEN,
+            self::Forbidden,
+            self::CannotModifyOwnAccount,
+            self::LastAdmin => Response::HTTP_FORBIDDEN,
+            self::SessionNotAcceptingAnswers,
+            self::SampleAlreadyAnswered,
+            self::ResourceInUse => Response::HTTP_UNPROCESSABLE_ENTITY,
             self::NotFound => Response::HTTP_NOT_FOUND,
             self::MethodNotAllowed => Response::HTTP_METHOD_NOT_ALLOWED,
             self::ValidationFailed => Response::HTTP_UNPROCESSABLE_ENTITY,
@@ -58,6 +68,11 @@ enum ErrorCode: string
             self::MethodNotAllowed => 'The HTTP method is not allowed for this route.',
             self::ValidationFailed => 'The given data was invalid.',
             self::TooManyRequests => 'Too many attempts. Please try again later.',
+            self::SessionNotAcceptingAnswers => 'The session is not accepting answers.',
+            self::SampleAlreadyAnswered => 'This sample has already been answered.',
+            self::CannotModifyOwnAccount => 'You cannot modify your own account.',
+            self::LastAdmin => 'This is the last active admin.',
+            self::ResourceInUse => 'The resource is in use and cannot be deleted.',
             self::HttpError => 'The request could not be completed.',
         };
     }

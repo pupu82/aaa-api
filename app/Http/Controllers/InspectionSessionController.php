@@ -10,6 +10,7 @@ use App\Actions\Sessions\StartInspectionSession;
 use App\Actions\Sessions\StartParticipantRun;
 use App\Actions\Sessions\UpdateInspectionSession;
 use App\Enums\Role;
+use App\Http\Requests\IndexInspectionSessionRequest;
 use App\Http\Requests\StoreInspectionSessionRequest;
 use App\Http\Requests\UpdateInspectionSessionRequest;
 use App\Http\Resources\InspectionSessionResource;
@@ -30,9 +31,11 @@ class InspectionSessionController extends Controller
      * List sessions. Admins and managers see all; an inspector sees only the
      * sessions they were registered for.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(IndexInspectionSessionRequest $request): AnonymousResourceCollection
     {
         $user = $request->user();
+
+        $filters = $request->validated();
 
         $sessions = InspectionSession::query()
             ->with(['plant', 'team', 'partType', 'partTypes'])
@@ -45,31 +48,32 @@ class InspectionSessionController extends Controller
                 ),
             )
             ->when(
-                $request->filled('status'),
-                fn ($query) => $query->where('status', $request->string('status')->toString()),
+                isset($filters['status']),
+                fn ($query) => $query->whereIn('status', (array) $filters['status']),
             )
             ->when(
-                $request->filled('team_id'),
-                fn ($query) => $query->where('team_id', $request->integer('team_id')),
+                isset($filters['team_id']),
+                fn ($query) => $query->whereIn('team_id', (array) $filters['team_id']),
             )
             ->when(
-                $request->filled('part_type_id'),
-                fn ($query) => $query->whereHas(
-                    'partTypes',
-                    fn ($query) => $query->where('part_types.id', $request->integer('part_type_id')),
-                ),
+                isset($filters['plant_id']),
+                fn ($query) => $query->whereHas('team', fn ($query) => $query->whereIn('plant_id', (array) $filters['plant_id'])),
             )
             ->when(
-                $request->filled('part_type_ids'),
-                function ($query) use ($request): void {
-                    $partTypeIds = array_filter(
-                        array_map('intval', (array) $request->input('part_type_ids')),
+                isset($filters['part_type_id']) || isset($filters['part_type_ids']),
+                function ($query) use ($filters): void {
+                    $ids = array_merge(
+                        (array) ($filters['part_type_id'] ?? []),
+                        (array) ($filters['part_type_ids'] ?? []),
                     );
+                    $ids = array_filter(array_map('intval', $ids));
 
-                    $query->whereHas(
-                        'partTypes',
-                        fn ($query) => $query->whereIn('part_types.id', $partTypeIds),
-                    );
+                    if ($ids !== []) {
+                        $query->whereHas(
+                            'partTypes',
+                            fn ($query) => $query->whereIn('part_types.id', $ids),
+                        );
+                    }
                 },
             )
             ->orderByDesc('session_date')

@@ -131,5 +131,10 @@ test('the error code enum keeps its public values stable', function () {
         'validation_failed',
         'too_many_requests',
         'http_error',
+        'session_not_accepting_answers',
+        'sample_already_answered',
+        'cannot_modify_own_account',
+        'last_admin',
+        'resource_in_use',
     ]);
 });

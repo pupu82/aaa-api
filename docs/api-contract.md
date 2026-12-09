@@ -1,6 +1,6 @@
 # API contract
 
-Contract revision: 29
+Contract revision: 30
 
 This file is owned by the Laravel repository. The Flutter repository keeps a copy and must treat it as the only source of truth for the HTTP API.
 
@@ -266,7 +266,7 @@ Each filter accepts one value or several:
 - `?plant_id=1` — one plant. Existing single-value clients keep working.
 - `?plant_id[]=1&plant_id[]=2` — several plants.
 
-Values inside one filter are combined with OR. Different filters are combined with AND. `search` matches any of its terms against the resource's searchable columns: code and name for plants and lines, name for part types and teams, code for samples. `answer_key` accepts `good` and `defect`; `is_active` accepts `1` or `0`. Malformed values (non-integer ids, unknown verdicts) return `422` `validation_failed` keyed on the filter.
+Values inside one filter are combined with OR. Different filters are combined with AND. `search` matches any of its terms against the resource's searchable columns: code and name for plants and lines, name for part types and teams, code for samples. Search is case-insensitive and matches anywhere in the field value. `answer_key` accepts `good` and `defect`; `is_active` accepts `1` or `0`. Malformed values (non-integer ids, unknown verdicts) return `422` `validation_failed` keyed on the filter.
 
 Each list response (`GET /plants`, `/lines`, `/part-types`, `/teams`, `/samples`) returns paginated data with `{"data": [...], "links": {...}, "meta": {...}}`. Page size is fixed by the server: 50 for all except `/users` which is 20. Clients must not request `?per_page=`; they must use `?page=N` to traverse data.
 
@@ -802,6 +802,11 @@ Branch on `code`. `message` may change, is not translated by the client, and is 
 | `validation_failed` | 422 | Validation failed; `errors` maps field names to message arrays. |
 | `too_many_requests` | 429 | Rate limit hit; `Retry-After` header is set. |
 | `http_error` | varies | Fallback for other HTTP errors. Treat as unexpected. |
+| `session_not_accepting_answers` | 422 | Session not in progress or inspector not registered. |
+| `sample_already_answered` | 422 | Sample already has an outcome, different payload not allowed. |
+| `cannot_modify_own_account` | 403 | Admin cannot approve, reset password, deactivate or delete own account. |
+| `last_admin` | 403 | Cannot deactivate or delete the last active admin. |
+| `resource_in_use` | 422 | Cannot delete master data referenced by existing sessions. |
 
 Validation errors keep Laravel's `errors` object:
 
@@ -826,11 +831,10 @@ Per-participant attribute agreement metrics, session-level agreement and the add
 These decisions are not made. Until they are, neither side may assume an answer.
 
 1. **Per-participant judgement and thresholds.** Not implemented. Session-level judgement (`acceptable`, `marginal`, `unacceptable`) is already implemented and documented in section 6; only per-participant criteria and any threshold display remain open.
-2. **Session and result error codes.** Proposed additions, backwards compatible: `session_not_accepting_answers`, `sample_already_answered`, `cannot_modify_own_account`, `last_admin`, `resource_in_use`. Until added, those cases return `validation_failed` or `forbidden`.
-3. **Deleting master data that sessions refer to.** Either refuse with `resource_in_use` or allow the soft delete and keep it visible in historical results.
-4. **Changing a role or employee code.** Neither is editable today. Decide whether an admin ever needs to change a role in place, or whether a new account replaces the old one. `employee_code` is an identity, is always stored in UPPERCASE, and should stay immutable.
-5. **Repeatability.** Inspector repeatability requires repeated verdicts for the same sample under identical conditions. Practice trials are performed outside the application and are not stored; repeatability is not measured.
-6. **Removing a participant.** A participant who never starts leaves the session open. Today the admin can only force-close the whole session. Decide whether removing an untouched participant is needed.
-7. **Persisting evaluations.** `aaa_evaluations` and `session_evaluations` remain unused; metrics are computed on demand. Decide whether to persist them later, or keep recalculating on demand.
+2. **Deleting master data that sessions refer to.** Either refuse with `resource_in_use` or allow the soft delete and keep it visible in historical results.
+3. **Changing a role or employee code.** Neither is editable today. Decide whether an admin ever needs to change a role in place, or whether a new account replaces the old one. `employee_code` is an identity, is always stored in UPPERCASE, and should stay immutable.
+4. **Repeatability.** Inspector repeatability requires repeated verdicts for the same sample under identical conditions. Practice trials are performed outside the application and are not stored; repeatability is not measured.
+5. **Removing a participant.** A participant who never starts leaves the session open. Today the admin can only force-close the whole session. Decide whether removing an untouched participant is needed.
+6. **Persisting evaluations.** `aaa_evaluations` and `session_evaluations` remain unused; metrics are computed on demand. Decide whether to persist them later, or keep recalculating on demand.
 
-Decided and implemented: a draft can be edited through `PATCH /sessions/{session}` (see section 6). That item was previously open.
+Decided and implemented: a draft can be edited through `PATCH /sessions/{session}` (see section 6). Session and result error codes (`session_not_accepting_answers`, `sample_already_answered`, `cannot_modify_own_account`, `last_admin`, `resource_in_use`) are implemented in revision 30.

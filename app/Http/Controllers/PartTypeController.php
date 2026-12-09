@@ -12,6 +12,7 @@ use App\Http\Resources\PartTypeResource;
 use App\Models\PartType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 class PartTypeController extends Controller
@@ -25,7 +26,9 @@ class PartTypeController extends Controller
             ->when(isset($filters['search']), function ($query) use ($filters): void {
                 $query->where(function ($query) use ($filters): void {
                     foreach ($filters['search'] as $term) {
-                        $query->orWhere('name', 'like', '%'.$term.'%');
+                        $pattern = '%'.Str::lower($term).'%';
+
+                        $query->orWhereRaw('LOWER(name) LIKE ?', [$pattern]);
                     }
                 });
             })
