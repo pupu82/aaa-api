@@ -93,6 +93,95 @@ test('an admin can filter the user list by status', function () {
     expect($response->json('data'))->toHaveCount(2);
 });
 
+test('the user list accepts team, plant, role and search filters', function () {
+    $admin = User::factory()->admin()->create();
+    $plantA = Plant::factory()->create();
+    $plantB = Plant::factory()->create();
+    $teamA = Team::factory()->for($plantA)->create();
+    $teamB = Team::factory()->for($plantB)->create();
+
+    $matching = User::factory()->inspector()->forTeam($teamA)->create([
+        'name' => 'Siti Inspector',
+        'employee_code' => 'EMP-2000',
+    ]);
+    User::factory()->manager()->forTeam($teamB)->create([
+        'name' => 'Budi Manager',
+        'employee_code' => 'EMP-3000',
+    ]);
+
+    Sanctum::actingAs($admin);
+
+    $this->getJson('/api/v1/users?team_id='.$teamA->id)
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $matching->uuid);
+
+    $this->getJson('/api/v1/users?plant_id='.$plantB->id)
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.role', 'manager');
+
+    $this->getJson('/api/v1/users?role[]=inspector&role[]=manager')
+        ->assertOk()
+        ->assertJsonCount(2, 'data');
+
+    $this->getJson('/api/v1/users?search=siti')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $matching->uuid);
+
+    $this->getJson('/api/v1/users?search=emp-3000')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.employee_code', 'EMP-3000');
+});
+
+test('the user list paginates twenty accounts per page', function () {
+    $admin = User::factory()->admin()->create();
+    User::factory()->count(20)->create();
+    Sanctum::actingAs($admin);
+
+    $response = $this->getJson('/api/v1/users')->assertOk();
+
+    expect($response->json('meta.per_page'))->toBe(20)
+        ->and($response->json('meta.total'))->toBe(21)
+        ->and($response->json('data'))->toHaveCount(20);
+});
+
+test('blank user search terms are ignored', function () {
+    $admin = User::factory()->admin()->create(['name' => 'Admin Quality']);
+    $siti = User::factory()->inspector()->create(['name' => 'Siti Inspector']);
+
+    Sanctum::actingAs($admin);
+
+    $this->getJson('/api/v1/users?search=')
+        ->assertOk()
+        ->assertJsonCount(2, 'data');
+
+    $this->getJson('/api/v1/users?search[]=&search[]=siti')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $siti->uuid);
+
+    $this->getJson('/api/v1/users?search[]=%20%20&search[]=siti')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $siti->uuid);
+});
+
+test('malformed user filters return a validation error keyed on the filter', function () {
+    Sanctum::actingAs(User::factory()->admin()->create());
+
+    $this->getJson('/api/v1/users?team_id=not-an-id')
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonValidationErrors('team_id.0');
+
+    $this->getJson('/api/v1/users?status=bogus')
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('status.0');
+});
+
 test('an admin can create an active account with a server-generated temporary password', function () {
     $admin = User::factory()->admin()->create();
     $team = Team::factory()->create();

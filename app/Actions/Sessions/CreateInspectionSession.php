@@ -97,7 +97,8 @@ class CreateInspectionSession
         $this->snapshotSamples->handle($session, $attributes['sample_ids']);
 
         // Sync all part types of selected samples when part_type_ids is not
-        // explicitly provided; otherwise sync the requested part types.
+        // explicitly provided; otherwise sync the requested part types. The
+        // immutable primary part type is always part of the pivot.
         $partTypeIds = $attributes['part_type_ids'] ?? Sample::query()
             ->whereIn('id', $attributes['sample_ids'])
             ->pluck('part_type_id')
@@ -105,8 +106,12 @@ class CreateInspectionSession
             ->values()
             ->all();
 
-        if ($partTypeIds) {
-            $session->partTypes()->sync(array_unique(array_map('intval', $partTypeIds)));
+        $partTypeIds = array_filter(
+            array_unique(array_map('intval', [$primaryPartTypeId, ...$partTypeIds])),
+        );
+
+        if ($partTypeIds !== []) {
+            $session->partTypes()->sync($partTypeIds);
         }
 
         foreach ($attributes['participant_ids'] as $uuid) {

@@ -133,6 +133,48 @@ test('the part type filter matches additional session part types', function () {
         ->assertJsonPath('data.0.id', $mixedId);
 });
 
+test('the part type ids filter matches any of the given part types', function () {
+    $additionalPartType = PartType::factory()->create();
+    $additionalSample = Sample::factory()->for($additionalPartType)->create();
+
+    $primaryOnlyId = $this->postJson('/api/v1/sessions', sessionPayload($this))->json('data.id');
+
+    $mixedId = $this->postJson('/api/v1/sessions', sessionPayload($this, [
+        'sample_ids' => [$this->samples[0]->id, $additionalSample->id],
+    ]))->json('data.id');
+
+    $this->getJson('/api/v1/sessions?part_type_ids[]='.$additionalPartType->id)
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $mixedId);
+
+    $this->getJson('/api/v1/sessions?part_type_ids[]='.$this->partType->id.'&part_type_ids[]='.$additionalPartType->id)
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonFragment(['id' => $primaryOnlyId])
+        ->assertJsonFragment(['id' => $mixedId]);
+});
+
+test('updating part type ids keeps the primary and snapshot part types in the pivot', function () {
+    $additionalPartType = PartType::factory()->create();
+    $additionalSample = Sample::factory()->for($additionalPartType)->create();
+
+    $sessionId = $this->postJson('/api/v1/sessions', sessionPayload($this, [
+        'sample_ids' => [$this->samples[0]->id, $additionalSample->id],
+    ]))->assertCreated()->json('data.id');
+
+    $this->patchJson('/api/v1/sessions/'.$sessionId, [
+        'part_type_ids' => [$additionalPartType->id],
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.part_type_id', $this->partType->id);
+
+    $session = InspectionSession::query()->where('uuid', $sessionId)->sole();
+    $partTypeIds = $session->partTypes()->pluck('part_types.id')->sort()->values()->all();
+
+    expect($partTypeIds)->toBe(collect([$this->partType->id, $additionalPartType->id])->sort()->values()->all());
+});
+
 test('session samples keep the part type name from the snapshot', function () {
     $additionalPartType = PartType::factory()->create(['name' => 'Original Name']);
     $additionalSample = Sample::factory()->for($additionalPartType)->create();

@@ -37,4 +37,50 @@ class IndexUserRequest extends FormRequest
     {
         return ['search', 'status', 'role', 'team_id', 'plant_id'];
     }
+
+    /**
+     * Search terms are trimmed and blank entries dropped, so an empty or
+     * whitespace-only term never matches every account or widens an OR.
+     */
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeMultiValueFilters();
+
+        if (! array_key_exists('search', $this->all())) {
+            return;
+        }
+
+        $search = $this->input('search');
+
+        if ($search === null) {
+            $this->forgetFilter('search');
+
+            return;
+        }
+
+        $terms = array_values(array_filter(
+            array_map(
+                fn (mixed $term): mixed => is_string($term) ? trim($term) : $term,
+                (array) $search,
+            ),
+            fn (mixed $term): bool => $term !== null && $term !== '',
+        ));
+
+        if ($terms === []) {
+            $this->forgetFilter('search');
+
+            return;
+        }
+
+        $this->merge(['search' => $terms]);
+    }
+
+    /**
+     * Remove a filter from both the query string and the request body.
+     */
+    private function forgetFilter(string $key): void
+    {
+        $this->query->remove($key);
+        $this->request->remove($key);
+    }
 }

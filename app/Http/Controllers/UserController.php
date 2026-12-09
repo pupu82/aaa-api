@@ -23,6 +23,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 class UserController extends Controller
@@ -43,13 +44,15 @@ class UserController extends Controller
             ->when(isset($filters['search']), function ($query) use ($filters): void {
                 $query->where(function ($query) use ($filters): void {
                     foreach ($filters['search'] as $term) {
-                        $query->orWhere('name', 'like', '%'.$term.'%')
-                            ->orWhere('employee_code', 'like', '%'.$term.'%');
+                        $pattern = '%'.Str::lower($term).'%';
+
+                        $query->orWhereRaw('LOWER(name) LIKE ?', [$pattern])
+                            ->orWhereRaw('LOWER(employee_code) LIKE ?', [$pattern]);
                     }
                 });
             })
             ->orderBy('name')
-            ->paginate(50);
+            ->paginate(20);
 
         return UserResource::collection($users);
     }

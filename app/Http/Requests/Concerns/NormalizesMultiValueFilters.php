@@ -16,6 +16,14 @@ trait NormalizesMultiValueFilters
 
     protected function prepareForValidation(): void
     {
+        $this->normalizeMultiValueFilters();
+    }
+
+    /**
+     * Wrap scalar filter values so every filter has one array shape.
+     */
+    protected function normalizeMultiValueFilters(): void
+    {
         foreach ($this->arrayFilterKeys() as $key) {
             $value = $this->input($key);
 

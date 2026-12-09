@@ -1,6 +1,6 @@
 # API contract
 
-Contract revision: 28
+Contract revision: 29
 
 This file is owned by the Laravel repository. The Flutter repository keeps a copy and must treat it as the only source of truth for the HTTP API.
 
@@ -211,6 +211,14 @@ The command prints the new temporary password once, revokes existing tokens, set
 
 An admin cannot approve, reset the password of, reactivate, deactivate or delete their own account, and cannot deactivate or delete the last active admin (`403` `forbidden`). Approving an account that is not `pending` returns `422` `validation_failed` keyed on `user`.
 
+List filters accept one value or several (`?status=pending` or `?status[]=pending&status[]=active`). Values inside one filter are combined with OR, different filters with AND.
+
+- `search` matches any of its terms as a case-insensitive **substring** of `name` or `employee_code`. Terms are trimmed; empty or whitespace-only terms are ignored and never widen the OR. At most 20 terms of 100 characters each.
+- `status` accepts values from section 4. `role` accepts `admin`, `manager` or `inspector`. `team_id` and `plant_id` accept non-deleted ids, one value or an array.
+- Malformed values return `422` `validation_failed` keyed on the filter and element, for example `team_id.0` for an unknown id or `status.0` for an unknown status. An invalid filter never falls back to returning all accounts.
+
+Example: `GET /api/v1/users?status=active&role=inspector&team_id[]=3&team_id[]=4&search=EMP-10&page=1`.
+
 `PATCH /users/{user}` only changes `name` and `team_id`. `employee_code`, `role`, `status`, `password` and the approval columns are rejected with `422` `validation_failed`; those have their own actions. A user editing their own account can change `name` but not `team_id` (`403` `forbidden`). Changing a team does not reset the account status or require re-approval. Because a line belongs to one plant, moving an account to another team clears its line; assign the line again through the import.
 
 `POST /users/{user}/reactivate` only accepts an `inactive` account; anything else returns `422` `validation_failed` keyed on `user`. The previous approval trail is kept. A `team_id` is required only when the account has no team, because an inspector without a team cannot join a session.
@@ -291,7 +299,7 @@ Access: read is Admin and Manager, write is Admin. Inspectors have no access to 
 - `PATCH /sessions/{session}` accepts `session_date`, `response_time_limit_ms`, `sample_ids`, `participant_ids` and `part_type_ids`; at least one is required. `team_id` and `part_type_id` are immutable: delete and recreate the draft to change them. The token, plant, creator and status do not change. Replacing `sample_ids` re-copies the current answer keys, positions and part types, which is safe because a draft has no results. `part_type_ids` are optional on update; when provided, they validate that selected samples belong to at least one specified part type.
 - `team_id` decides the plant; send no `plant_id`.
 - `sample_ids` order is the inspection order. Each sample is copied into the session with its answer key, part type snapshot and `position` 1..N, so later master-data changes cannot alter the session.
-- When creating or updating a draft session: if `part_type_ids` is explicitly provided, at least one sample must belong to at least one of the specified part types. If `part_type_ids` is not provided, the pivot syncs all part types of the selected samples. If `part_type_id` is provided, it becomes the primary part type and must be present among the sample part types. If neither `part_type_id` nor `part_type_ids` is provided, the primary part type is determined from the first sample's part type. `GET /sessions?part_type_id=` and `GET /sessions?part_type_ids=` match any session that includes that part type.
+- When creating or updating a draft session: if `part_type_ids` is explicitly provided, at least one sample must belong to at least one of the specified part types. If `part_type_ids` is not provided, the pivot syncs all part types of the selected samples. At least one of `part_type_id` or `part_type_ids` is required. The primary part type is `part_type_id` when sent, otherwise the first element of `part_type_ids`; at least one sample must belong to it. The pivot always includes the immutable primary part type and every part type still represented by the session samples. `GET /sessions?part_type_id=` and `GET /sessions?part_type_ids=` match any session that includes that part type.
 - `part_type_id`, `part_type`, `part_type_ids` and `part_types` are all returned for backward compatibility. `part_type_id` and `part_type` remain the immutable primary part type; `part_type_ids` and `part_types` include every part type in the session, primary first.
 - Participants are active inspectors of the chosen team. Pending, inactive, non-inspector or out-of-team users are rejected.
 - The token is readable, for example `SES-2026-0001`, and is unique.

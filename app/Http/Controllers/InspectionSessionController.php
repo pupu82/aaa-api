@@ -59,6 +59,19 @@ class InspectionSessionController extends Controller
                     fn ($query) => $query->where('part_types.id', $request->integer('part_type_id')),
                 ),
             )
+            ->when(
+                $request->filled('part_type_ids'),
+                function ($query) use ($request): void {
+                    $partTypeIds = array_filter(
+                        array_map('intval', (array) $request->input('part_type_ids')),
+                    );
+
+                    $query->whereHas(
+                        'partTypes',
+                        fn ($query) => $query->whereIn('part_types.id', $partTypeIds),
+                    );
+                },
+            )
             ->orderByDesc('session_date')
             ->orderByDesc('id')
             ->paginate(50);

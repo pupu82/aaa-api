@@ -53,8 +53,7 @@ class UpdateInspectionSession
             }
 
             if (array_key_exists('part_type_ids', $attributes)) {
-                $partTypeIds = array_unique(array_map('intval', $attributes['part_type_ids']));
-                $session->partTypes()->sync($partTypeIds);
+                $session->partTypes()->sync($this->pivotPartTypeIds($session, $attributes['part_type_ids']));
             }
 
             if (array_key_exists('participant_ids', $attributes)) {
@@ -71,6 +70,26 @@ class UpdateInspectionSession
         });
 
         return $session->refresh();
+    }
+
+    /**
+     * The pivot always keeps the immutable primary part type and every part
+     * type still represented by the session samples, so `part_type_ids` can
+     * never contradict the snapshot.
+     *
+     * @param  array<int, int>  $requestedPartTypeIds
+     * @return array<int, int>
+     */
+    private function pivotPartTypeIds(InspectionSession $session, array $requestedPartTypeIds): array
+    {
+        $samplePartTypeIds = $session->sessionSamples()->pluck('part_type_id')->all();
+
+        return collect([$session->part_type_id, ...$requestedPartTypeIds, ...$samplePartTypeIds])
+            ->filter()
+            ->map(fn (mixed $partTypeId): int => (int) $partTypeId)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**
